@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FieldProof AI — Didacticiel A → Z</title>
+  <!--
+    Caller: Vite sert /public → http://127.0.0.1:5173/didacticiel.html
+    No prior didacticiel.html. Embeds teaser MP4 + chapitres interactifs.
+    User: « voici la video teaser… continu ladidactel aussi »
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f3efe6;
+      --ink: #1c2a22;
+      --muted: #5c6b62;
+      --panel: #fffdf8;
+      --accent: #2f6b4f;
+      --accent-2: #c45c26;
+      --line: #d9d0c0;
+      --shadow: 0 18px 50px rgba(28, 42, 34, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "DM Sans", system-ui, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse 80% 50% at 10% -10%, #dce8df, transparent),
+        radial-gradient(ellipse 60% 40% at 100% 0%, #f0e0d4, transparent),
+        var(--bg);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 253, 248, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: var(--accent); color: #fff;
+      display: grid; place-items: center; font-weight: 700;
+    }
+    .brand b { display: block; font-family: Fraunces, Georgia, serif; font-size: 1.15rem; }
+    .brand small { color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    button, .btn {
+      appearance: none; border: 1px solid var(--line); background: var(--panel);
+      color: var(--ink); border-radius: 999px; padding: 0.55rem 1rem;
+      font: inherit; cursor: pointer; text-decoration: none;
+    }
+    button.primary, .btn.primary {
+      background: var(--accent); color: #fff; border-color: var(--accent);
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 1.5rem;
+      display: grid;
+      gap: 1.25rem;
+    }
+    .hero {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 1.25rem;
+      align-items: stretch;
+    }
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 1.25rem;
+    }
+    h1, h2 {
+      font-family: Fraunces, Georgia, serif;
+      font-weight: 700;
+      margin: 0 0 0.5rem;
+      line-height: 1.15;
+    }
+    h1 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
+    .muted { color: var(--muted); line-height: 1.5; }
+    video {
+      width: 100%;
+      border-radius: 14px;
+      background: #111;
+      border: 1px solid var(--line);
+      aspect-ratio: 16 / 9;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent-2);
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 1rem;
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .chapters {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 0.35rem;
+      max-height: 70vh;
+      overflow: auto;
+    }
+    .chapters button {
+      width: 100%;
+      text-align: left;
+      border-radius: 12px;
+      padding: 0.7rem 0.85rem;
+    }
+    .chapters button.active {
+      background: #e7f0ea;
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .chapters button span {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .stage { min-height: 420px; display: grid; gap: 1rem; }
+    .visual {
+      border-radius: 14px;
+      border: 1px dashed var(--line);
+      background: linear-gradient(145deg, #eef5f0, #faf6f0);
+      padding: 1.25rem;
+      min-height: 180px;
+    }
+    .visual .chain {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      align-items: center;
+      margin-top: 1rem;
+    }
+    .visual .chip {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.35rem 0.7rem;
+      font-size: 0.85rem;
+    }
+    .visual .arrow { color: var(--accent); font-weight: 700; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .progress {
+      height: 6px;
+      background: #e8e1d4;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 0.75rem;
+    }
+    .progress > i {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+    .note {
+      font-size: 0.9rem;
+      background: #fff7ef;
+      border: 1px solid #efd7c0;
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      padding: 1rem 1.5rem 2rem;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">FP</div>
+      <div>
+        <b>FieldProof AI</b>
+        <small>Didacticiel A → Z · v0.7</small>
+      </div>
+    </div>
+    <div class="actions">
+      <a class="btn" href="/">Ouvrir l’app</a>
+      <button type="button" id="btnSpeakToggle" class="primary">Voix ON</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="panel">
+        <div class="badge">Teaser vidéo (produit)</div>
+        <h1>Du terrain au rapport</h1>
+        <p class="muted">
+          Voici le teaser que tu as généré. Ce n’est <b>pas</b> encore la vidéo
+          complète — en dessous, le didacticiel pas-à-pas continue (avec voix).
+        </p>
+        <video
+          controls
+          playsinline
+          preload="metadata"
+          src="/fieldproof_ai_didacticiel_teaser.mp4"
+        >
+          Votre navigateur ne lit pas la vidéo.
+        </video>
+        <p class="muted" style="margin-top:0.75rem">
+          Source repo :
+          <code>fieldproof_ai_didacticiel_teaser.mp4</code>
+        </p>
+      </div>
+      <div class="panel">
+        <div class="badge">Rappel produit</div>
+        <h2>Comment ça marche</h2>
+        <p class="muted">
+          <b>Terrain</b> collecte (offline) → <b>Sync</b> → <b>Admin</b> valide
+          les preuves, suit budget / indicateurs, publie les rapports.
+        </p>
+        <div class="note">
+          <b>Règle d’or :</b> l’IA propose — elle <em>ne valide jamais</em> une
+          preuve. La validation est humaine (S&amp;E).
+        </div>
+        <p class="muted" style="margin-top:1rem">
+          Compte démo :<br />
+          <code>admin@demo.fieldproof.local</code><br />
+          <code>demo-admin-change-me</code>
+        </p>
+        <p class="muted">
+          App : <a href="/">http://127.0.0.1:5173/</a>
+        </p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="badge">Didacticiel interactif</div>
+      <h2>Parcours A → Z (suite du teaser)</h2>
+      <p class="muted">
+        Lance <b>Lecture auto</b> : chaque chapitre s’affiche et est lu à voix
+        haute. Ou clique un chapitre.
+      </p>
+      <div class="layout" style="margin-top:1rem">
+        <nav aria-label="Chapitres">
+          <ol class="chapters" id="chapterList"></ol>
+        </nav>
+        <div class="stage">
+          <div>
+            <div class="badge" id="chapterBadge">Chapitre 0</div>
+            <h2 id="chapterTitle">Intro</h2>
+            <p class="muted" id="chapterBody"></p>
+          </div>
+          <div class="visual" id="chapterVisual" aria-hidden="true"></div>
+          <div class="controls">
+            <button type="button" id="btnPrev">Précédent</button>
+            <button type="button" id="btnPlay" class="primary">Lecture auto</button>
+            <button type="button" id="btnNext">Suivant</button>
+            <button type="button" id="btnStop">Stop voix</button>
+          </div>
+          <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    FieldProof AI · Teaser MP4 + chapitres interactifs · Vidéo longue :
+    <code>docs/PROMPT_VIDEO_DIDACTICIEL_MINIMAX.md</code>
+  </footer>
+
+  <script>
+    const CHAPTERS = [
+      {
+        id: 0,
+        title: "Intro — Terrain et Admin",
+        speak:
+          "FieldProof AI relie le terrain et le siège. L’agent collecte même sans réseau. Le S et E contrôle, valide les preuves, suit le budget et produit les rapports.",
+        body:
+          "Deux modes après login : <b>Terrain</b> (collecte offline) et <b>Admin</b> (pilotage HQ). Bascule en haut de l’écran.",
+        visual: ["Terrain", "Sync", "Admin / S&E", "Rapport"],
+      },
+      {
+        id: 1,
+        title: "Connexion",
+        speak:
+          "Ouvrez l’application sur le port 5173. Connectez-vous avec le compte démo. Ensuite choisissez Terrain ou Admin.",
+        body:
+          "Email : <code>admin@demo.fieldproof.local</code><br/>Mot de passe : <code>demo-admin-change-me</code>",
+        visual: ["Login", "Session JWT", "Org démo"],
+      },
+      {
+        id: 2,
+        title: "Terrain — Collecter",
+        speak:
+          "En mode Terrain, sélectionnez d’abord une activité P T B A, obligatoire. Saisissez le titre, activez le GPS, joignez une photo. Enregistrez sur l’appareil.",
+        body:
+          "Champs clés : <b>Activité PTBA</b> (obligatoire) · Titre · Description · GPS · Photo preuve. Stockage local Dexie, statut <code>pending</code>.",
+        visual: ["PTBA", "GPS", "Photo", "Local Dexie"],
+      },
+      {
+        id: 3,
+        title: "Synchroniser",
+        speak:
+          "Hors ligne, tout reste sur l’appareil. Dès que le réseau revient, appuyez sur Synchroniser. Les activités et preuves montent vers le serveur.",
+        body:
+          "Bouton <b>Synchroniser</b>. Sans PTBA valide, la sync échoue. Une preuve sync n’est toujours pas « validée ».",
+        visual: ["Offline", "Synchroniser", "Serveur"],
+      },
+      {
+        id: 4,
+        title: "Admin — Tableau de bord",
+        speak:
+          "Passez en mode Admin. Le tableau de bord montre les activités synchronisées et les preuves en attente de revue.",
+        body:
+          "KPI : activités sync, preuves en revue / validées, projets, PTBA, indicateurs, brouillons de rapports.",
+        visual: ["Dashboard", "KPI", "Activités récentes"],
+      },
+      {
+        id: 5,
+        title: "Revue des preuves",
+        speak:
+          "Ouvrez Revue preuves. Validez ou rejetez chaque photo. Important : l’intelligence artificielle ne valide jamais une preuve. Seul le S et E décide.",
+        body:
+          "Actions : <b>Valider</b> · <b>Rejeter</b> · <b>Info</b>. Chaîne : collectée → synchronisée → validée (humain).",
+        visual: ["File preuves", "Valider", "Humain"],
+      },
+      {
+        id: 6,
+        title: "Bénéficiaires & indicateurs",
+        speak:
+          "Les bénéficiaires et présences alimentent le suivi. Dans Suivi indicateurs, recalculez les valeurs à partir des présences et des activités.",
+        body:
+          "Onglets <b>Bénéficiaires</b> et <b>Suivi indicateurs</b> · bouton <b>Recalculer indicateurs</b> (source computed).",
+        visual: ["Bénéficiaires", "Présences", "Recalcul"],
+      },
+      {
+        id: 7,
+        title: "Budget analytique",
+        speak:
+          "L’onglet Budget montre la finance analytique : prévu, engagé, payé. Ce n’est pas une comptabilité générale.",
+        body:
+          "Cycle <b>prévu → engagé → dépensé → payé</b>, lié aux lignes / PTBA. Lecture de pilotage, pas d’ERP.",
+        visual: ["Prévu", "Engagé", "Payé"],
+      },
+      {
+        id: 8,
+        title: "Rapports & workflow",
+        speak:
+          "Générez un brouillon de rapport avec aide I A. Puis soumettez en revue, approuvez, publiez. Chaque étape est tracée.",
+        body:
+          "Flux : <code>draft → in_review → approved → published</code>. Journal <code>report_approvals</code>.",
+        visual: ["Brouillon", "Revue", "Approuver", "Publier"],
+      },
+      {
+        id: 9,
+        title: "Alertes & 5 assistants IA",
+        speak:
+          "Lancez un scan d’alertes. Puis utilisez les cinq assistants. Chaque réponse affiche sources, période, limites et confiance — jamais un fait absolu.",
+        body:
+          "Assistants : Project Analyst · Reporting · Risk · Data Quality · Recommendation. Journal <code>ai_runs</code>.",
+        visual: ["Scan alertes", "Sources", "Confiance", "Disclaimer"],
+      },
+      {
+        id: 10,
+        title: "Conclusion",
+        speak:
+          "En résumé : collecter sur le terrain, synchroniser, valider les preuves, suivre résultats et budget, publier le rapport.",
+        body:
+          "Pour la <b>vidéo longue</b> : enchaîner les chapitres Minimax après ce teaser (<code>docs/PROMPT_VIDEO_DIDACTICIEL_MINIMAX.md</code>).",
+        visual: ["Terrain", "Sync", "Revue", "Budget", "Rapport"],
+      },
+    ];
+
+    let index = 0;
+    let speakOn = true;
+    let autoPlaying = false;
+    const list = document.getElementById("chapterList");
+    const titleEl = document.getElementById("chapterTitle");
+    const bodyEl = document.getElementById("chapterBody");
+    const badgeEl = document.getElementById("chapterBadge");
+    const visualEl = document.getElementById("chapterVisual");
+    const progressBar = document.getElementById("progressBar");
+
+    function renderList() {
+      list.innerHTML = CHAPTERS.map(
+        (c) =>
+          `<li><button type="button" data-id="${c.id}" class="${
+            c.id === index ? "active" : ""
+          }">${c.id}. ${c.title}<span>Chapitre ${c.id}/10</span></button></li>`
+      ).join("");
+      list.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          stopAuto();
+          showChapter(Number(btn.dataset.id), true);
+        });
+      });
+    }
+
+    function renderVisual(chips) {
+      visualEl.innerHTML =
+        `<div class="muted">Fil conducteur</div><div class="chain">` +
+        chips
+          .map(
+            (chip, i) =>
+              `${i ? '<span class="arrow">→</span>' : ""}<span class="chip">${chip}</span>`
+          )
+          .join("") +
+        `</div>`;
+    }
+
+    function showChapter(i, speak = false) {
+      index = Math.max(0, Math.min(CHAPTERS.length - 1, i));
+      const c = CHAPTERS[index];
+      badgeEl.textContent = `Chapitre ${c.id} / 10`;
+      titleEl.textContent = c.title;
+      bodyEl.innerHTML = c.body;
+      renderVisual(c.visual);
+      progressBar.style.width = `${((index + 1) / CHAPTERS.length) * 100}%`;
+      renderList();
+      if (speak && speakOn) speakText(c.speak);
+    }
+
+    function speakText(text) {
+      if (!window.speechSynthesis) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "fr-FR";
+      u.rate = 1;
+      const voices = window.speechSynthesis.getVoices();
+      const fr = voices.find((v) => v.lang.startsWith("fr"));
+      if (fr) u.voice = fr;
+      if (autoPlaying) {
+        u.onend = () => {
+          if (!autoPlaying) return;
+          if (index < CHAPTERS.length - 1) {
+            showChapter(index + 1, true);
+          } else {
+            autoPlaying = false;
+            document.getElementById("btnPlay").textContent = "Lecture auto";
+          }
+        };
+      }
+      window.speechSynthesis.speak(u);
+    }
+
+    function stopVoice() {
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    }
+
+    function stopAuto() {
+      autoPlaying = false;
+      document.getElementById("btnPlay").textContent = "Lecture auto";
+      stopVoice();
+    }
+
+    document.getElementById("btnPrev").onclick = () => {
+      stopAuto();
+      showChapter(index - 1, true);
+    };
+    document.getElementById("btnNext").onclick = () => {
+      stopAuto();
+      showChapter(index + 1, true);
+    };
+    document.getElementById("btnStop").onclick = () => stopAuto();
+    document.getElementById("btnPlay").onclick = () => {
+      if (autoPlaying) {
+        stopAuto();
+        return;
+      }
+      autoPlaying = true;
+      document.getElementById("btnPlay").textContent = "Pause auto";
+      showChapter(index, true);
+    };
+    document.getElementById("btnSpeakToggle").onclick = (e) => {
+      speakOn = !speakOn;
+      e.target.textContent = speakOn ? "Voix ON" : "Voix OFF";
+      if (!speakOn) stopVoice();
+    };
+
+    window.speechSynthesis?.addEventListener?.("voiceschanged", () => {});
+    showChapter(0, false);
+  </script>
+</body>
+</html>

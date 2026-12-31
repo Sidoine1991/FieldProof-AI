@@ -1,0 +1,769 @@
+import { useEffect, useRef, useState } from 'react'
+import AdminApp from './admin/AdminApp'
+import { fetchList, loginApi, type ListResponse } from './api'
+import {
+  clearSession,
+  getDeviceId,
+  isAdminRole,
+  loadSession,
+  saveSession,
+  type Session,
+} from './auth'
+import { db, type Activity, type Evidence } from './db'
+import PurposeBubble from './PurposeBubble'
+import { syncPending } from './sync'
+import { captureGps } from './gps'
+import { fileToBase64, sha256Hex } from './hash'
+
+type AppMode = 'field' | 'admin'
+
+const uid = () => crypto.randomUUID()
+
+type ModuleId =
+  | 'why'
+  | 'collect'
+  | 'projects'
+  | 'conventions'
+  | 'framework'
+  | 'indicators'
+  | 'ptba'
+  | 'reports'
+
+/** Ordre = séquence découverte (cadre → terrain → capitalisation). */
+const MODULES: { id: ModuleId; label: string }[] = [
+  { id: 'why', label: 'Pourquoi' },
+  { id: 'collect', label: 'Terrain' },
+  { id: 'conventions', label: 'Conventions' },
+  { id: 'projects', label: 'Projets' },
+  { id: 'framework', label: 'Cadre logique' },
+  { id: 'ptba', label: 'PTBA' },
+  { id: 'indicators', label: 'Indicateurs' },
+  { id: 'reports', label: 'Rapports' },
+]
+
+function BrandMark() {
+  return (
+    <img
+      src="/fieldproof_ai_logo.png"
+      alt="FieldProof AI"
+      className="brand-logo"
+      width={44}
+      height={44}
+    />
+  )
+}
+
+function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
+  const [email, setEmail] = useState('admin@demo.fieldproof.local')
+  const [password, setPassword] = useState('demo-admin-change-me')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const res = await loginApi(email.trim(), password)
+      const session: Session = {
+        access_token: res.access_token,
+        user_id: res.user_id,
+        email: res.email,
+        full_name: res.full_name,
+        organization_id: res.organization_id,
+        roles: res.roles,
+      }
+      saveSession(session)
+      onLogin(session)
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main>
+      <header>
+        <BrandMark />
+        <div>
+          <b>FieldProof AI</b>
+          <small>Preuves terrain · revue S&E · suivi de projet</small>
+        </div>
+      </header>
+      <section className="panel" style={{ maxWidth: 440, margin: '24px auto' }}>
+        <small>CONNEXION</small>
+        <h2>Se connecter</h2>
+        <p className="muted">
+          FieldProof relie les activités de terrain, les preuves et le suivi
+          du projet. Votre S&E et votre compta restent les références.
+        </p>
+        <p className="muted">
+          Compte démo : <code>admin@demo.fieldproof.local</code> /{' '}
+          <code>demo-admin-change-me</code>
+        </p>
+        <form onSubmit={submit}>
+          <label>
+            Email
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label>
+            Mot de passe
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          <button disabled={busy}>{busy ? 'Connexion…' : 'Entrer'}</button>
+        </form>
+        {error && <p className="error">{error}</p>}
+      </section>
+    </main>
+  )
+}
+
+function ModuleList({
+  title,
+  subtitle,
+  path,
+  columns,
+}: {
+  title: string
+  subtitle: string
+  path: string
+  columns: { key: string; label: string }[]
+}) {
+  const [data, setData] = useState<ListResponse | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    setError('')
+    setData(null)
+    void fetchList(path)
+      .then((res) => {
+        if (!cancelled) setData(res)
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setError(err.message)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [path])
+
+  return (
+    <section className="panel">
+      <small>MODULE M&E</small>
+      <h2>{title}</h2>
+      <p className="muted">{subtitle}</p>
+      {error && <p className="error">{error}</p>}
+      {!error && !data && <p className="muted">Chargement…</p>}
+      {data && data.items.length === 0 && (
+        <p className="muted">Aucune donnée.</p>
+      )}
+      {data && data.items.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                {columns.map((c) => (
+                  <th key={c.key}>{c.label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {data.items.map((row, i) => (
+                <tr key={String(row.id ?? i)}>
+                  {columns.map((c) => (
+                    <td key={c.key}>{String(row[c.key] ?? '—')}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <small className="muted">{data.count} élément(s)</small>
+        </div>
+      )}
+    </section>
+  )
+}
+
+type PtbaNodeOpt = { id: string; code: string; title: string; level_key: string }
+
+function CollectPage({ orgId }: { orgId: string }) {
+  const deviceId = getDeviceId()
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [ptbaNodeId, setPtbaNodeId] = useState('')
+  const [ptbaNodes, setPtbaNodes] = useState<PtbaNodeOpt[]>([])
+  const [ptbaStatus, setPtbaStatus] = useState<'loading' | 'ready' | 'error'>(
+    'loading',
+  )
+  const [photo, setPhoto] = useState<File | null>(null)
+  const [includeGps, setIncludeGps] = useState(true)
+  const [rows, setRows] = useState<Activity[]>([])
+  const [evidences, setEvidences] = useState<Evidence[]>([])
+  const [online, setOnline] = useState(navigator.onLine)
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const ptbaLoadGen = useRef(0)
+
+  async function refresh() {
+    setRows(await db.activities.orderBy('activityDate').reverse().toArray())
+    setEvidences(await db.evidences.orderBy('capturedAt').reverse().toArray())
+  }
+
+  async function loadPtbaNodes() {
+    const gen = ++ptbaLoadGen.current
+    setPtbaStatus('loading')
+    try {
+      const ptbas = await fetchList(
+        `/api/v1/ptbas?organization_id=${encodeURIComponent(orgId)}`,
+      )
+      const all: PtbaNodeOpt[] = []
+      for (const p of ptbas.items) {
+        const nodes = await fetchList(`/api/v1/ptbas/${String(p.id)}/nodes`)
+        for (const n of nodes.items) {
+          if (String(n.level_key) === 'activity') {
+            all.push({
+              id: String(n.id),
+              code: String(n.code ?? ''),
+              title: String(n.title ?? ''),
+              level_key: String(n.level_key),
+            })
+          }
+        }
+      }
+      if (gen !== ptbaLoadGen.current) return
+      setPtbaNodes(all)
+      setPtbaNodeId((prev) =>
+        prev && all.some((n) => n.id === prev) ? prev : (all[0]?.id ?? ''),
+      )
+      setPtbaStatus('ready')
+    } catch {
+      if (gen !== ptbaLoadGen.current) return
+      setPtbaStatus(navigator.onLine ? 'error' : 'ready')
+    }
+  }
+
+  async function sync() {
+    if (!navigator.onLine) {
+      setMessage('Hors connexion : les données restent sur cet appareil.')
+      return
+    }
+    setBusy(true)
+    try {
+      const results = await syncPending()
+      const synced = results.filter(
+        (x) => x === 'synced' || x === 'already_processed',
+      ).length
+      const errors = results.filter((x) => x === 'error').length
+      setMessage(
+        errors
+          ? `${synced} élément(s) synchronisé(s), ${errors} erreur(s).`
+          : `${synced} élément(s) synchronisé(s).`,
+      )
+      await refresh()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    void refresh()
+    void loadPtbaNodes()
+    const onOnline = () => {
+      setOnline(true)
+      void loadPtbaNodes()
+      void sync()
+    }
+    const onOffline = () => setOnline(false)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    return () => {
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orgId])
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault()
+    if (ptbaStatus === 'loading' || !ptbaNodeId) {
+      setMessage(
+        ptbaStatus === 'loading'
+          ? 'PTBA en cours de chargement — réessayez dans un instant.'
+          : 'Sélectionnez une activité PTBA avant d’enregistrer.',
+      )
+      return
+    }
+    setBusy(true)
+    try {
+      const now = new Date().toISOString()
+      const activityId = uid()
+      let latitude: number | undefined
+      let longitude: number | undefined
+      let gpsAccuracyM: number | undefined
+
+      if (includeGps) {
+        const gps = await captureGps()
+        if (gps) {
+          latitude = gps.latitude
+          longitude = gps.longitude
+          gpsAccuracyM = gps.accuracyM
+        }
+      }
+
+      await db.activities.add({
+        id: activityId,
+        operationId: uid(),
+        organizationId: orgId,
+        ptbaNodeId,
+        title: title.trim(),
+        description,
+        activityDate: now,
+        clientCreatedAt: now,
+        deviceId,
+        latitude,
+        longitude,
+        gpsAccuracyM,
+        syncStatus: 'pending',
+      })
+
+      if (photo) {
+        const buffer = await photo.arrayBuffer()
+        const hash = await sha256Hex(buffer)
+        const blobBase64 = await fileToBase64(photo)
+        await db.evidences.add({
+          id: uid(),
+          operationId: uid(),
+          activityId,
+          organizationId: orgId,
+          fileName: photo.name || `photo-${activityId}.jpg`,
+          mimeType: photo.type || 'image/jpeg',
+          sizeBytes: photo.size,
+          contentSha256: hash,
+          blobBase64,
+          capturedAt: now,
+          clientCreatedAt: now,
+          deviceId,
+          latitude,
+          longitude,
+          gpsAccuracyM,
+          syncStatus: 'pending',
+        })
+      }
+
+      setTitle('')
+      setDescription('')
+      setPhoto(null)
+      setMessage(
+        photo
+          ? 'Activité et photo sauvegardées localement (non vérifiées).'
+          : 'Activité sauvegardée localement (non vérifiée).',
+      )
+      await refresh()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const pendingCount =
+    rows.filter((x) => x.syncStatus !== 'synced').length +
+    evidences.filter((x) => x.syncStatus !== 'synced').length
+
+  return (
+    <>
+      <section className="hero">
+        <small>ESPACE TERRAIN · HORS LIGNE</small>
+        <h1>
+          Noter l&apos;activité,
+          <br />
+          <i>joindre la preuve.</i>
+        </h1>
+        <p>
+          Saisissez une activité, une photo et le GPS même sans réseau. La
+          validation S&E se fait plus tard, en Admin — jamais automatiquement.
+        </p>
+        <span className={online ? 'online' : 'offline'}>
+          {online ? 'En ligne' : 'Hors ligne'}
+        </span>
+      </section>
+
+      <section className="stats">
+        <div>
+          <b>{rows.length}</b>
+          <small>Activités locales</small>
+        </div>
+        <div>
+          <b>{pendingCount}</b>
+          <small>En attente de sync</small>
+        </div>
+        <div>
+          <b>{evidences.length}</b>
+          <small>Preuves photos</small>
+        </div>
+      </section>
+
+      <section className="panel">
+        <small>NOUVELLE COLLECTE</small>
+        <h2>Enregistrer une activité</h2>
+        <form onSubmit={add}>
+          <label>
+            Activité PTBA
+            <select
+              required
+              value={ptbaNodeId}
+              onChange={(e) => setPtbaNodeId(e.target.value)}
+              disabled={ptbaStatus === 'loading' || ptbaNodes.length === 0}
+            >
+              {ptbaNodes.length === 0 ? (
+                <option value="">
+                  {ptbaStatus === 'loading'
+                    ? 'Chargement PTBA…'
+                    : 'Aucun nœud PTBA (seed démo / hors ligne)'}
+                </option>
+              ) : (
+                ptbaNodes.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.code} — {n.title}
+                  </option>
+                ))
+              )}
+            </select>
+          </label>
+          {ptbaStatus === 'loading' && ptbaNodes.length > 0 && (
+            <p className="muted loading-hint" aria-live="polite" role="status">
+              Actualisation PTBA…
+            </p>
+          )}
+          {ptbaStatus === 'error' && (
+            <p className="message warn">
+              Impossible de charger le PTBA.{' '}
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy}
+                onClick={() => void loadPtbaNodes()}
+              >
+                Réessayer
+              </button>
+            </p>
+          )}
+          <label>
+            Titre
+            <input
+              required
+              minLength={2}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Ex. Formation des producteurs"
+            />
+          </label>
+          <label>
+            Description
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Lieu, participants, observations..."
+            />
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={includeGps}
+              onChange={(e) => setIncludeGps(e.target.checked)}
+            />
+            Capturer la position GPS
+          </label>
+          <label>
+            Photographie (preuve)
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+            />
+          </label>
+          <button disabled={busy}>
+            {busy ? 'Enregistrement…' : "Enregistrer sur l'appareil"}
+          </button>
+        </form>
+        {message && <p className="message">{message}</p>}
+      </section>
+
+      <section className="panel">
+        <div className="row">
+          <div>
+            <small>CARNET DE TERRAIN</small>
+            <h2>Activités récentes</h2>
+          </div>
+          <button className="secondary" onClick={sync} disabled={busy || !online}>
+            {busy ? 'Synchronisation…' : 'Synchroniser'}
+          </button>
+        </div>
+        {rows.length === 0 ? (
+          <p className="muted">Aucune activité pour le moment.</p>
+        ) : (
+          rows.map((a) => {
+            const photos = evidences.filter((ev) => ev.activityId === a.id)
+            return (
+              <article key={a.id}>
+                <b>{a.title}</b>
+                <p>{a.description || 'Sans description'}</p>
+                <small>
+                  {new Date(a.activityDate).toLocaleString('fr-FR')} · {a.syncStatus}
+                  {a.ptbaNodeId ? ` · PTBA ${a.ptbaNodeId.slice(0, 8)}…` : ' · PTBA manquant'}
+                  {a.latitude != null && a.longitude != null
+                    ? ` · GPS ${a.latitude.toFixed(5)}, ${a.longitude.toFixed(5)}`
+                    : ' · GPS absent'}
+                  {photos.length > 0 ? ` · ${photos.length} photo(s)` : ''}
+                </small>
+                {!a.ptbaNodeId && ptbaNodes.length > 0 && (
+                  <label>
+                    Relier au PTBA
+                    <select
+                      defaultValue=""
+                      onChange={(e) => {
+                        const id = e.target.value
+                        if (!id) return
+                        void db.activities.update(a.id, {
+                          ptbaNodeId: id,
+                          syncStatus: 'pending',
+                          lastError: undefined,
+                        }).then(() => refresh())
+                      }}
+                    >
+                      <option value="">Choisir…</option>
+                      {ptbaNodes.map((n) => (
+                        <option key={n.id} value={n.id}>
+                          {n.code} — {n.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {a.lastError && <p className="error">{a.lastError}</p>}
+              </article>
+            )
+          })
+        )}
+      </section>
+    </>
+  )
+}
+
+export default function App() {
+  const [session, setSession] = useState<Session | null>(() => loadSession())
+  const [mode, setMode] = useState<AppMode>('field')
+  const [module, setModule] = useState<ModuleId>(() => {
+    try {
+      return localStorage.getItem('fp_purpose_seen') ? 'collect' : 'why'
+    } catch {
+      return 'why'
+    }
+  })
+  const [purposeOpen, setPurposeOpen] = useState(false)
+
+  if (!session) {
+    return <LoginScreen onLogin={setSession} />
+  }
+
+  const orgId = session.organization_id
+  const canAdmin = isAdminRole(session.roles)
+
+  return (
+    <main>
+      <header>
+        <BrandMark />
+        <div>
+          <b>FieldProof AI</b>
+          <small>
+            {session.full_name} · {session.roles.join(', ')}
+          </small>
+        </div>
+        <div className="mode-switch" role="group" aria-label="Mode application">
+          <button
+            type="button"
+            className={mode === 'field' ? 'mod active' : 'mod'}
+            onClick={() => setMode('field')}
+          >
+            Terrain
+          </button>
+          <button
+            type="button"
+            className={mode === 'admin' ? 'mod active' : 'mod'}
+            disabled={!canAdmin}
+            onClick={() => canAdmin && setMode('admin')}
+            title={canAdmin ? 'Espace Admin' : 'Rôle admin requis'}
+          >
+            Admin
+          </button>
+          <button
+            type="button"
+            className="mod"
+            onClick={() => setPurposeOpen(true)}
+          >
+            Pourquoi ?
+          </button>
+          <a className="mod" href="/didacticiel.html" target="_blank" rel="noreferrer">
+            Didacticiel
+          </a>
+          <button
+            type="button"
+            className="mod"
+            onClick={() => {
+              clearSession()
+              setSession(null)
+            }}
+          >
+            Quitter
+          </button>
+        </div>
+      </header>
+
+      <PurposeBubble
+        open={purposeOpen}
+        onOpenChange={setPurposeOpen}
+        onGoCollect={() => {
+          setMode('field')
+          setModule('collect')
+        }}
+        onGoAdmin={() => {
+          if (canAdmin) setMode('admin')
+        }}
+      />
+
+      {mode === 'admin' && canAdmin ? (
+        <AdminApp organizationId={orgId} />
+      ) : (
+        <>
+          <p className="journey-hint muted">
+            Parcours conseillé : Pourquoi → Terrain (puis sync) → Cadre / PTBA →
+            Indicateurs → Rapports. Passez en <b>Admin</b> pour la revue des
+            preuves et le budget.
+          </p>
+          <nav className="modules" aria-label="Modules M&E">
+            {MODULES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className={module === m.id ? 'mod active' : 'mod'}
+                onClick={() => setModule(m.id)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </nav>
+
+          {module === 'why' && (
+            <PurposeBubble
+              embedded
+              onGoCollect={() => {
+                localStorage.setItem('fp_purpose_seen', '1')
+                setModule('collect')
+              }}
+              onGoAdmin={() => {
+                localStorage.setItem('fp_purpose_seen', '1')
+                if (canAdmin) setMode('admin')
+              }}
+            />
+          )}
+          {module === 'collect' && <CollectPage orgId={orgId} />}
+          {module === 'projects' && (
+            <ModuleList
+              title="Projets"
+              subtitle="Les projets rattachés à votre organisation."
+              path={`/api/v1/projects?organization_id=${orgId}`}
+              columns={[
+                { key: 'code', label: 'Code' },
+                { key: 'title', label: 'Titre' },
+                { key: 'status', label: 'Statut' },
+                { key: 'sector', label: 'Secteur' },
+              ]}
+            />
+          )}
+          {module === 'conventions' && (
+            <ModuleList
+              title="Conventions et financements"
+              subtitle="Accords et montants (données de démonstration)."
+              path={`/api/v1/conventions?organization_id=${orgId}`}
+              columns={[
+                { key: 'code', label: 'Code' },
+                { key: 'title', label: 'Titre' },
+                { key: 'status', label: 'Statut' },
+                { key: 'amount_total', label: 'Montant' },
+                { key: 'currency', label: 'Devise' },
+              ]}
+            />
+          )}
+          {module === 'framework' && (
+            <ModuleList
+              title="Cadre de résultats"
+              subtitle="Objectifs et résultats suivis."
+              path={`/api/v1/frameworks?organization_id=${orgId}`}
+              columns={[
+                { key: 'name', label: 'Nom' },
+                { key: 'scope', label: 'Périmètre' },
+              ]}
+            />
+          )}
+          {module === 'indicators' && (
+            <ModuleList
+              title="Indicateurs"
+              subtitle="Baseline, cibles et valeurs suivies."
+              path="/api/v1/indicators"
+              columns={[
+                { key: 'code', label: 'Code' },
+                { key: 'name', label: 'Nom' },
+                { key: 'unit', label: 'Unité' },
+                { key: 'indicator_type', label: 'Type' },
+              ]}
+            />
+          )}
+          {module === 'ptba' && (
+            <ModuleList
+              title="PTBA annuel"
+              subtitle="De l’objectif stratégique jusqu’à l’activité."
+              path={`/api/v1/ptbas?organization_id=${orgId}`}
+              columns={[
+                { key: 'year', label: 'Année' },
+                { key: 'title', label: 'Titre' },
+                { key: 'total_budget', label: 'Budget' },
+                { key: 'status', label: 'Statut' },
+              ]}
+            />
+          )}
+          {module === 'reports' && (
+            <ModuleList
+              title="Rapports"
+              subtitle="Brouillons trimestriels ou annuels."
+              path={`/api/v1/reports?organization_id=${orgId}`}
+              columns={[
+                { key: 'report_type', label: 'Type' },
+                { key: 'period_label', label: 'Période' },
+                { key: 'title', label: 'Titre' },
+                { key: 'status', label: 'Statut' },
+              ]}
+            />
+          )}
+        </>
+      )}
+
+      <footer>
+        FieldProof AI 0.9 · Terrain et Admin · Les preuves sont validées par
+        l&apos;équipe · Données de démo
+      </footer>
+    </main>
+  )
+}

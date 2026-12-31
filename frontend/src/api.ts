@@ -1,0 +1,124 @@
+/**
+ * REST helpers. Used by App.tsx / AdminApp. Sends Bearer when session exists.
+ * User: « CONTINU » — timeout fetch anti-hang backend.
+ */
+
+/* Caller: AdminApp/App. Existing api helper. User: CONTINU anti-hang. */
+import { clearSession, getAccessToken } from './auth'
+
+const API = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+/** Fail before the UI hangs forever when uvicorn/SQLite is wedged. */
+const FETCH_TIMEOUT_MS = 25_000
+
+function authHeaders(): HeadersInit {
+  const token = getAccessToken()
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  }
+  if (token) headers.Authorization = `Bearer ${token}`
+  return headers
+}
+
+function abortSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal) {
+    return AbortSignal.timeout(ms)
+  }
+  const ctrl = new AbortController()
+  setTimeout(() => ctrl.abort(), ms)
+  return ctrl.signal
+}
+
+function raiseApiError(status: number, detail: string): never {
+  if (status === 401) clearSession()
+  const safe =
+    detail.length > 280 ? `${detail.slice(0, 280)}…` : detail || status.toString()
+  throw new Error(`API ${status}: ${safe}`)
+}
+
+async function apiFetch(
+  path: string,
+  init: RequestInit = {},
+): Promise<Response> {
+  try {
+    return await fetch(`${API}${path}`, {
+      ...init,
+      headers: { ...authHeaders(), ...(init.headers ?? {}) },
+      signal: init.signal ?? abortSignal(FETCH_TIMEOUT_MS),
+    })
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'TimeoutError') {
+      throw new Error(
+        `API timeout (${FETCH_TIMEOUT_MS / 1000}s) — backend indisponible ou saturé.`,
+      )
+    }
+    if (e instanceof Error && e.name === 'AbortError') {
+      throw new Error(
+        `API timeout (${FETCH_TIMEOUT_MS / 1000}s) — backend indisponible ou saturé.`,
+      )
+    }
+    throw e
+  }
+}
+
+export async function apiGet(path: string): Promise<unknown> {
+  const response = await apiFetch(path)
+  if (!response.ok) {
+    raiseApiError(response.status, await response.text())
+  }
+  return response.json()
+}
+
+export async function apiPost(path: string, body: unknown): Promise<unknown> {
+  const response = await apiFetch(path, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) {
+    raiseApiError(response.status, await response.text())
+  }
+  return response.json()
+}
+
+export async function apiPatch(path: string, body: unknown): Promise<unknown> {
+  const response = await apiFetch(path, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) {
+    raiseApiError(response.status, await response.text())
+  }
+  return response.json()
+}
+
+export type ListResponse = { items: Record<string, unknown>[]; count: number }
+
+export async function fetchList(path: string): Promise<ListResponse> {
+  const data = (await apiGet(path)) as ListResponse
+  return { items: data.items ?? [], count: data.count ?? 0 }
+}
+
+export type LoginResponse = {
+  access_token: string
+  token_type: string
+  user_id: string
+  email: string
+  full_name: string
+  organization_id: string
+  roles: string[]
+}
+
+export async function loginApi(
+  email: string,
+  password: string,
+): Promise<LoginResponse> {
+  return (await apiPost('/api/v1/auth/login', { email, password })) as LoginResponse
+}
+
+/** Fetch binary (ex. preuve photo) with JWT — for <img> blob URLs. */
+export async function apiGetBlob(path: string): Promise<Blob> {
+  const response = await apiFetch(path)
+  if (!response.ok) {
+    raiseApiError(response.status, await response.text())
+  }
+  return response.blob()
+}

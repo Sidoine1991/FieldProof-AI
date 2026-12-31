@@ -1,0 +1,67 @@
+"""Application settings. Imported by db.py and main.py.
+
+Caller: db.py engine, main.py lifespan, security.py JWT, auth router.
+Existing file overwrite — sole Settings module. Reads .env keys:
+DATABASE_URL, JWT_SECRET, APP_ENV, DEMO_ADMIN_*, BOOTSTRAP_DEMO_ADMIN.
+User: « on a installer des agent claude icic… si les agents cursor echoe »
++ plan Agents IA (P0 secrets hors prod).
+"""
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_JWT_SECRET = "fieldproof-dev-only-change-me"
+DEFAULT_DEMO_PASSWORD = "demo-admin-change-me"
+
+
+class Settings(BaseSettings):
+    database_url: str = "sqlite:///./fieldproof_mvp.db"
+    cors_origins: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:5174,http://127.0.0.1:5174"
+    )
+    app_name: str = "FieldProof AI API"
+    app_version: str = "0.9.0"
+    app_env: str = "dev"  # dev | test | prod
+    jwt_secret: str = DEFAULT_JWT_SECRET
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 720
+    jwt_issuer: str = "fieldproof-ai"
+    jwt_audience: str = "fieldproof-api"
+    trusted_hosts: str = "localhost,127.0.0.1,testserver"
+    demo_admin_email: str = "admin@demo.fieldproof.local"
+    demo_admin_password: str = DEFAULT_DEMO_PASSWORD
+    bootstrap_demo_admin: bool = True
+    storage_root: str = "./storage"
+    login_rate_limit_per_min: int = 20
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+
+settings = Settings()
+is_sqlite = settings.database_url.startswith("sqlite")
+
+
+def reload_settings() -> Settings:
+    """Re-read env (needed when pytest modules set DATABASE_URL after first import)."""
+    global settings, is_sqlite
+    settings = Settings()
+    is_sqlite = settings.database_url.startswith("sqlite")
+    return settings
+
+
+def assert_secure_runtime() -> None:
+    """Refuse known defaults outside explicit dev/test."""
+    env = (settings.app_env or "dev").lower()
+    if env in ("dev", "test"):
+        return
+    if settings.jwt_secret == DEFAULT_JWT_SECRET or len(settings.jwt_secret) < 32:
+        raise RuntimeError(
+            "JWT_SECRET must be a strong unique secret (≥32 chars) outside dev/test"
+        )
+    if settings.demo_admin_password == DEFAULT_DEMO_PASSWORD:
+        raise RuntimeError("DEMO_ADMIN_PASSWORD must be changed outside dev/test")
+    if settings.bootstrap_demo_admin:
+        raise RuntimeError("BOOTSTRAP_DEMO_ADMIN must be false outside dev/test")
+    if "*" in settings.cors_origins:
+        raise RuntimeError("CORS_ORIGINS must not use wildcard in production")
+    if settings.jwt_expire_minutes > 1440:
+        raise RuntimeError("JWT_EXPIRE_MINUTES too long for production (>24h)")

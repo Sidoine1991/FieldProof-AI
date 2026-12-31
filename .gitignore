@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.linear.env
+*.egg-info/
+.pytest_cache/
+
+# Node
+node_modules/
+frontend/dist/
+*.local
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local data / uploads
+uploads/
+storage/
+*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+.coverage
+htmlcov/
+docs/reports/node_modules/
+docs/reports/.venv/
+backend/storage/
+backend/tests/*.db
+
+# Local tooling / secrets
+.cursor/
+_ff_config.txt
+artifacts/
+*.mp4
+frontend/dev-dist/

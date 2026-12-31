@@ -1,0 +1,82 @@
+"""FieldProof AI — M&E API (architecture complète, seed démo séparé).
+
+Caller: uvicorn. Hardened for prod: TrustedHost, security headers, docs off.
+User: « fais les tet de securité et reparer notre solution au deploiemznt »
+"""
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from app.config import assert_secure_runtime, settings
+from app.db import init_db
+from app.middleware_security import SecurityHeadersMiddleware
+from app.routers import (
+    admin,
+    auth,
+    catalog,
+    fielddata,
+    finance,
+    frameworks,
+    health,
+    intelligence,
+    orgintel,
+    ptba,
+    reports,
+    sync,
+)
+from app.routers.auth import ensure_demo_admin
+
+_is_prod = (settings.app_env or "").lower() == "prod"
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    assert_secure_runtime()
+    init_db()
+    if settings.bootstrap_demo_admin:
+        ensure_demo_admin()
+    yield
+
+
+app = FastAPI(
+    title=settings.app_name,
+    version=settings.app_version,
+    description=(
+        "Plateforme M&E offline-first : conventions, cadre logique, PTBA, "
+        "indicateurs, réalisations terrain + preuves, rapports."
+    ),
+    lifespan=lifespan,
+    docs_url=None if _is_prod else "/docs",
+    redoc_url=None if _is_prod else "/redoc",
+    openapi_url=None if _is_prod else "/openapi.json",
+)
+
+# Order: TrustedHost (outer) → CORS → security headers
+_hosts = [h.strip() for h in settings.trusted_hosts.split(",") if h.strip()]
+if _hosts:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=_hosts)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
+)
+app.add_middleware(SecurityHeadersMiddleware)
+
+app.include_router(health.router)
+app.include_router(auth.router, prefix="/api/v1/auth")
+app.include_router(catalog.router, prefix="/api/v1")
+app.include_router(frameworks.router, prefix="/api/v1")
+app.include_router(ptba.router, prefix="/api/v1")
+app.include_router(finance.router, prefix="/api/v1")
+app.include_router(fielddata.router, prefix="/api/v1")
+app.include_router(intelligence.router, prefix="/api/v1")
+app.include_router(orgintel.router, prefix="/api/v1")
+app.include_router(sync.router, prefix="/api/v1")
+app.include_router(reports.router, prefix="/api/v1")
+app.include_router(admin.router, prefix="/api/v1/admin")

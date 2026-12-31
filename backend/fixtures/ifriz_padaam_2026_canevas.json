@@ -1,0 +1,479 @@
+{
+  "meta": {
+    "source": "Structure dérivée du PTBA IFRIZ-Bénin 2026 + indicateurs type convention PADAAM (forme réelle, données démo).",
+    "origin_files": [
+      "D:/IFRIZ-B/Projet_PTBA_2026_IFRIZ-Benin.xlsx",
+      "D:/IFRIZ-B/_extract_ptba2026.txt"
+    ],
+    "note": "Pas d'import massif de dossiers org ni de listes nominatives CEP. Architecture M&E réaliste pour démos FieldProof."
+  },
+  "donor": {
+    "code": "PADAAM-FIDA",
+    "name": "PADAAM / ProCaR (FIDA) — canevas démo"
+  },
+  "convention": {
+    "code": "CONV-IFRIZ-PADAAM-2026",
+    "title": "Convention IFRIZ-Bénin — appui filière riz (forme PADAAM)",
+    "start_date": "2024-01-01",
+    "end_date": "2026-12-31",
+    "amount_total": 125000000,
+    "currency": "XOF",
+    "performance_pass_score": 14,
+    "performance_max_score": 20,
+    "notes": "Canevas structurel IFRIZ/PADAAM — montants illustratifs pour démo architecture."
+  },
+  "project": {
+    "code": "PRJ-IFRIZ-PTBA-2026",
+    "title": "PTBA IFRIZ-Bénin 2026 — gouvernance, productivité, relations d'affaires",
+    "description": "Projet aligné sur les OS du PTBA IFRIZ-Bénin 2026 (gouvernance interprofessionnelle, capacités productives, relations d'affaires).",
+    "sector": "Agriculture — filière riz",
+    "location_label": "Bénin (pôles rizicoles 4–7)",
+    "start_date": "2026-01-01",
+    "end_date": "2026-12-31"
+  },
+  "framework": {
+    "name": "Cadre de résultats IFRIZ-Bénin 2026 (forme PTBA)",
+    "scope": "project",
+    "vocabulary": {
+      "levels": ["impact", "outcome", "output", "activity"],
+      "ptba_levels": ["os", "result", "action", "activity"]
+    },
+    "nodes": [
+      {
+        "code": "OS1",
+        "level_key": "outcome",
+        "title": "Renforcer le fonctionnement, la bonne gouvernance et la visibilité de l'IFRIZ-Bénin et de ses membres",
+        "children": [
+          {
+            "code": "R1.1",
+            "level_key": "output",
+            "title": "Les organes statutaires, les commissions techniques et le secrétariat permanent sont fonctionnels"
+          },
+          {
+            "code": "R1.2",
+            "level_key": "output",
+            "title": "L'IFRIZ-Bénin joue efficacement son rôle dans le mécanisme de coordination de la filière"
+          },
+          {
+            "code": "R1.3",
+            "level_key": "output",
+            "title": "La visibilité de l'IFRIZ-Bénin est améliorée"
+          }
+        ]
+      },
+      {
+        "code": "OS2",
+        "level_key": "outcome",
+        "title": "Renforcer les capacités productives des familles professionnelles de l'IFRIZ-B",
+        "children": [
+          {
+            "code": "R2.1",
+            "level_key": "output",
+            "title": "Des actions de plaidoyer sont menées pour le développement de la filière riz"
+          },
+          {
+            "code": "R2.2",
+            "level_key": "output",
+            "title": "L'accès équitable aux facteurs de production, infrastructures et équipements est amélioré"
+          },
+          {
+            "code": "R2.3",
+            "level_key": "output",
+            "title": "L'accès aux financements adaptés pour la filière riz s'est amélioré"
+          }
+        ]
+      },
+      {
+        "code": "OS3",
+        "level_key": "outcome",
+        "title": "Promouvoir les relations d'affaires entre les familles professionnelles et autres acteurs",
+        "children": [
+          {
+            "code": "R3.1",
+            "level_key": "output",
+            "title": "Les acteurs des familles de la filière riz sont professionnalisés"
+          }
+        ]
+      }
+    ]
+  },
+  "indicators": [
+    {
+      "code": "IND-PROD-FORMES",
+      "name": "Nombre de producteurs/trices formé(e)s (conseil agricole / CEP)",
+      "indicator_type": "quantitative",
+      "unit": "personnes",
+      "baseline_value": 0,
+      "target_2026": 1500,
+      "actual_t1": 413,
+      "definition": "Producteurs touchés via CEP / sessions conseil (agrégat type PADAAM, sans listes nominatives).",
+      "rf_node_code": "R2.2",
+      "data_source": "Fiches CEP / présence FieldProof"
+    },
+    {
+      "code": "IND-CEP-INSTALL",
+      "name": "Nombre de CEP installés (avec témoins)",
+      "indicator_type": "quantitative",
+      "unit": "CEP",
+      "baseline_value": 0,
+      "target_2026": 30,
+      "actual_t1": 27,
+      "definition": "Champs écoles paysans installés sur la période de convention.",
+      "rf_node_code": "R2.2",
+      "data_source": "Suivi mission CEP"
+    },
+    {
+      "code": "IND-SESSIONS-GOUV",
+      "name": "Sessions de renforcement des capacités des responsables IFRIZ",
+      "indicator_type": "quantitative",
+      "unit": "sessions",
+      "baseline_value": 0,
+      "target_2026": 4,
+      "actual_t1": 1,
+      "definition": "Sessions gouvernance / interprofession (Action 1.1.1).",
+      "rf_node_code": "R1.1",
+      "data_source": "PV / preuves validées"
+    },
+    {
+      "code": "IND-TEP",
+      "name": "Taux d'exécution physique (TEP) PTBA",
+      "indicator_type": "percentage",
+      "unit": "%",
+      "baseline_value": 0,
+      "target_2026": 80,
+      "actual_t1": 45,
+      "definition": "Indicateur de performance type grille évaluation convention (≥14/20).",
+      "rf_node_code": "OS1",
+      "data_source": "PTBA + preuves validées"
+    }
+  ],
+  "ptba": {
+    "year": 2026,
+    "title": "PTBA IFRIZ-Bénin 2026",
+    "currency": "XOF",
+    "total_budget": 81233000,
+    "status": "approved",
+    "nodes": [
+      {
+        "code": "OS1",
+        "level_key": "os",
+        "title": "Renforcer le fonctionnement, la bonne gouvernance et la visibilité de l'IFRIZ-Bénin et de ses membres",
+        "children": [
+          {
+            "code": "R1.1",
+            "level_key": "result",
+            "title": "Les organes statutaires, les commissions techniques et le secrétariat permanent sont fonctionnels",
+            "children": [
+              {
+                "code": "A1.1.1",
+                "level_key": "action",
+                "title": "Renforcer les capacités techniques, organisationnelles et managériales des responsables",
+                "children": [
+                  {
+                    "code": "ACT-1.1.1.1",
+                    "level_key": "activity",
+                    "title": "Session renforcement — thématique interprofession",
+                    "iov": "Nombre de session",
+                    "unit": "U",
+                    "responsible": "IFRIZ-Bénin",
+                    "amount": 2500000,
+                    "funding_source": "IFRIZ-Bénin & PTFs"
+                  },
+                  {
+                    "code": "ACT-1.1.1.2",
+                    "level_key": "activity",
+                    "title": "Session renforcement — rôles et gouvernance d'une interprofession",
+                    "iov": "Nombre de session",
+                    "unit": "U",
+                    "responsible": "IFRIZ-Bénin",
+                    "amount": 2500000,
+                    "funding_source": "IFRIZ-Bénin & PTFs"
+                  }
+                ]
+              },
+              {
+                "code": "A1.1.2",
+                "level_key": "action",
+                "title": "Élaborer et mettre en œuvre les documents de gestion (PS, manuel, stratégies…)",
+                "children": [
+                  {
+                    "code": "ACT-1.1.2.1",
+                    "level_key": "activity",
+                    "title": "Actualiser le plan stratégique de l'IFRIZ-Bénin",
+                    "iov": "Plan stratégique validé",
+                    "unit": "U",
+                    "responsible": "IFRIZ-Bénin",
+                    "amount": 3500000,
+                    "funding_source": "IFRIZ-Bénin & PTFs"
+                  },
+                  {
+                    "code": "ACT-1.1.2.12",
+                    "level_key": "activity",
+                    "title": "Réaliser l'audit comptable, administratif et financier",
+                    "iov": "01 rapport d'audit disponible",
+                    "unit": "U",
+                    "responsible": "IFRIZ-Bénin",
+                    "amount": 1500000,
+                    "funding_source": "IFRIZ-Bénin & PTFs"
+                  }
+                ]
+              },
+              {
+                "code": "A1.1.3",
+                "level_key": "action",
+                "title": "Assurer le fonctionnement des organes statutaires et commissions techniques",
+                "children": [
+                  {
+                    "code": "ACT-1.1.3.1",
+                    "level_key": "activity",
+                    "title": "Tenir les réunions statutaires du CA",
+                    "iov": "02 sessions du CA tenues",
+                    "unit": "réunions",
+                    "responsible": "IFRIZ-Bénin",
+                    "amount": 2000000,
+                    "funding_source": "IFRIZ-Bénin"
+                  },
+                  {
+                    "code": "ACT-1.1.3.2",
+                    "level_key": "activity",
+                    "title": "Tenir l'AG de reddition de comptes",
+                    "iov": "01 session d'AGO tenue",
+                    "unit": "AG",
+                    "responsible": "IFRIZ-Bénin",
+                    "amount": 3000000,
+                    "funding_source": "IFRIZ-Bénin"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "code": "R1.2",
+            "level_key": "result",
+            "title": "L'IFRIZ-Bénin joue efficacement son rôle dans le mécanisme de coordination de la filière",
+            "children": [
+              {
+                "code": "A1.2.1",
+                "level_key": "action",
+                "title": "Faciliter les relations fonctionnelles entre les acteurs de la filière",
+                "children": [
+                  {
+                    "code": "ACT-1.2.1.10",
+                    "level_key": "activity",
+                    "title": "Organiser une rencontre de concertation multi-acteurs",
+                    "iov": "01 rencontre multi-acteurs",
+                    "unit": "U",
+                    "responsible": "IFRIZ-Bénin",
+                    "amount": 3500000,
+                    "funding_source": "IFRIZ-Bénin & PTFs"
+                  },
+                  {
+                    "code": "ACT-1.2.1.11",
+                    "level_key": "activity",
+                    "title": "Appuyer le CCR-B à sensibiliser les producteurs aux produits assuranciels",
+                    "iov": "Une session d'information",
+                    "unit": "U",
+                    "responsible": "IFRIZ-Bénin",
+                    "amount": 1000000,
+                    "funding_source": "IFRIZ-Bénin & PTFs"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "code": "OS2",
+        "level_key": "os",
+        "title": "Renforcer les capacités productives des familles professionnelles de l'IFRIZ-B",
+        "children": [
+          {
+            "code": "R2.2",
+            "level_key": "result",
+            "title": "L'accès équitable aux facteurs de production, infrastructures et équipements est amélioré",
+            "children": [
+              {
+                "code": "A2.1.3",
+                "level_key": "action",
+                "title": "Faciliter l'accès au conseil agricole",
+                "children": [
+                  {
+                    "code": "ACT-2.1.3.1",
+                    "level_key": "activity",
+                    "title": "Accompagner le CCR-B à délivrer le conseil agricole (CEP / BPA / SRI)",
+                    "iov": "1500 producteurs/trices renforcés",
+                    "unit": "sessions",
+                    "responsible": "IFRIZ-Bénin / CCR-B",
+                    "amount": 23400000,
+                    "funding_source": "IFRIZ-Bénin-CCR-B & PTFs",
+                    "demo_primary": true
+                  },
+                  {
+                    "code": "ACT-2.1.3.2",
+                    "level_key": "activity",
+                    "title": "Appuyer les unités de transformation pour le contrôle qualité du riz",
+                    "iov": "07 unités de transformation",
+                    "unit": "sessions",
+                    "responsible": "IFRIZ-Bénin / CNTR-B",
+                    "amount": 2300000,
+                    "funding_source": "IFRIZ-Bénin & PTFs"
+                  }
+                ]
+              },
+              {
+                "code": "A2.1.1",
+                "level_key": "action",
+                "title": "Faciliter l'accès aux intrants riz (engrais, semences, herbicides)",
+                "children": [
+                  {
+                    "code": "ACT-2.1.2.2",
+                    "level_key": "activity",
+                    "title": "Appuyer la négociation des intrants (SODECO / organiques) avec transformateurs",
+                    "iov": "Rencontres de négociation",
+                    "unit": "U",
+                    "responsible": "IFRIZ-Bénin",
+                    "amount": 1000000,
+                    "funding_source": "IFRIZ-Bénin & PTFs"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "code": "R2.1",
+            "level_key": "result",
+            "title": "Des actions de plaidoyer sont menées pour le développement de la filière riz",
+            "children": [
+              {
+                "code": "A2.1.1-PLAID",
+                "level_key": "action",
+                "title": "Conduire le plaidoyer pour le climat des affaires entre familles d'acteurs",
+                "children": [
+                  {
+                    "code": "ACT-2.1.1.2",
+                    "level_key": "activity",
+                    "title": "Plaidoyer partenariat ANAM / cantines scolaires (riz local)",
+                    "iov": "01 rencontre de plaidoyer",
+                    "unit": "plaidoyers",
+                    "responsible": "IFRIZ-Bénin",
+                    "amount": 1500000,
+                    "funding_source": "IFRIZ-Bénin & PTFs"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "code": "OS3",
+        "level_key": "os",
+        "title": "Promouvoir les relations d'affaires entre les familles professionnelles et autres acteurs",
+        "children": [
+          {
+            "code": "R3.1",
+            "level_key": "result",
+            "title": "Les acteurs des familles de la filière riz sont professionnalisés",
+            "children": [
+              {
+                "code": "A3.1.1",
+                "level_key": "action",
+                "title": "Appuyer un référentiel d'évaluation des coûts par maillon (CVA)",
+                "children": [
+                  {
+                    "code": "ACT-3.1.1.3",
+                    "level_key": "activity",
+                    "title": "Appuyer le CCR-B pour la vente groupée du paddy (UCR/CCR)",
+                    "iov": "10 sessions de sensibilisation",
+                    "unit": "sessions",
+                    "responsible": "IFRIZ-Bénin / CCR-B",
+                    "amount": 3500000,
+                    "funding_source": "IFRIZ-Bénin & PTFs"
+                  },
+                  {
+                    "code": "ACT-3.1.1.5",
+                    "level_key": "activity",
+                    "title": "Initier un accord interprofessionnel au sein de l'IFRIZ-Bénin",
+                    "iov": "01 accord interprofessionnel",
+                    "unit": "U",
+                    "responsible": "IFRIZ-Bénin",
+                    "amount": 0,
+                    "funding_source": "IFRIZ-Bénin & PTFs"
+                  }
+                ]
+              },
+              {
+                "code": "A3.1.2",
+                "level_key": "action",
+                "title": "Mettre en place une base de données sur la filière riz",
+                "children": [
+                  {
+                    "code": "ACT-3.1.2.3",
+                    "level_key": "activity",
+                    "title": "Mettre en place un système de suivi-évaluation opérationnel",
+                    "iov": "Système S&E fonctionnel",
+                    "unit": "U",
+                    "responsible": "IFRIZ-Bénin",
+                    "amount": 500000,
+                    "funding_source": "IFRIZ-Bénin & PTFs"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "import_samples": {
+    "convention": [
+      {
+        "code": "CONV-IFRIZ-PADAAM-2026",
+        "title": "Convention IFRIZ-Bénin — appui filière riz (forme PADAAM)",
+        "currency": "XOF",
+        "notes": "Canevas import Admin — structure réelle IFRIZ/PADAAM"
+      }
+    ],
+    "ptba_flat_activities": [
+      {
+        "year": 2026,
+        "title": "PTBA IFRIZ-Bénin 2026 (import)",
+        "total_budget": 81233000,
+        "status": "draft",
+        "nodes": [
+          {
+            "code": "OS2",
+            "level_key": "os",
+            "title": "Renforcer les capacités productives des familles professionnelles",
+            "children": [
+              {
+                "code": "R2.2",
+                "level_key": "result",
+                "title": "Accès aux facteurs de production amélioré",
+                "children": [
+                  {
+                    "code": "A2.1.3",
+                    "level_key": "action",
+                    "title": "Faciliter l'accès au conseil agricole",
+                    "children": [
+                      {
+                        "code": "ACT-2.1.3.1",
+                        "level_key": "activity",
+                        "title": "Accompagner le CCR-B — conseil agricole CEP",
+                        "iov": "1500 producteurs renforcés",
+                        "unit": "sessions",
+                        "amount": 23400000,
+                        "funding_source": "PADAAM / PTFs"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

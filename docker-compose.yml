@@ -1,0 +1,49 @@
+# Read by: docker compose. Adds api (Dockerfile, 1 worker). Secrets via ${…} only.
+# User: « fais les tet de securité et reparer notre solution au deploiemznt »
+services:
+  db:
+    # MVP: PostgreSQL standard. PostGIS returns when Docker Hub access allows.
+    image: postgres:16
+    environment:
+      POSTGRES_DB: fieldproof
+      POSTGRES_USER: fieldproof
+      POSTGRES_PASSWORD: fieldproof_dev_only
+    ports: ["5432:5432"]
+    volumes: [fieldproof_db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fieldproof -d fieldproof"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      APP_ENV: ${APP_ENV:-prod}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://fieldproof:fieldproof_dev_only@db:5432/fieldproof}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (>=32 chars) in .env}
+      JWT_ISSUER: ${JWT_ISSUER:-fieldproof-ai}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-fieldproof-api}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://127.0.0.1:5173}
+      TRUSTED_HOSTS: ${TRUSTED_HOSTS:-localhost,127.0.0.1,api}
+      BOOTSTRAP_DEMO_ADMIN: ${BOOTSTRAP_DEMO_ADMIN:-false}
+      DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-admin@demo.fieldproof.local}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?set DEMO_ADMIN_PASSWORD in .env}
+      STORAGE_ROOT: /app/storage
+      LOGIN_RATE_LIMIT_PER_MIN: ${LOGIN_RATE_LIMIT_PER_MIN:-20}
+    volumes:
+      - fieldproof_storage:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+
+volumes:
+  fieldproof_db:
+  fieldproof_storage:

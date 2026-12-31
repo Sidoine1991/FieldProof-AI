@@ -1,0 +1,64 @@
+{
+  "generated_at": "2026-12-30T10:44:50.851232+00:00",
+  "stats": {
+    "raw": 800,
+    "dup_doi": 19,
+    "dup_id": 2,
+    "kept": 779,
+    "kept_dedup": 779,
+    "kept_final": 565,
+    "excluded": 214
+  },
+  "queries": [
+    {
+      "id": "Q1_mdc_me",
+      "label": "Mobile data collection & M&E",
+      "search": "\"mobile data collection\" AND (\"monitoring and evaluation\" OR humanitarian OR NGO)",
+      "n": 100
+    },
+    {
+      "id": "Q2_odk_kobo",
+      "label": "ODK / KoboToolbox / SurveyCTO",
+      "search": "\"Open Data Kit\" OR KoboToolbox OR \"KoBo Toolbox\" OR SurveyCTO OR \"ODK Collect\"",
+      "n": 100
+    },
+    {
+      "id": "Q3_geotag_verify",
+      "label": "Geotagging & project verification",
+      "search": "geotagging AND (monitoring OR verification OR infrastructure) AND (project OR development OR World Bank)",
+      "n": 100
+    },
+    {
+      "id": "Q4_rmmv",
+      "label": "Remote monitoring verification aid",
+      "search": "\"remote monitoring\" AND verification AND (humanitarian OR \"development aid\" OR fragile)",
+      "n": 100
+    },
+    {
+      "id": "Q5_merl_tech",
+      "label": "MERL Tech / digital M&E",
+      "search": "\"MERL Tech\" OR \"digital monitoring and evaluation\" OR \"ICT for monitoring and evaluation\"",
+      "n": 100
+    },
+    {
+      "id": "Q6_dhis2_digital",
+      "label": "DHIS2 data quality Africa",
+      "search": "DHIS2 AND (\"data quality\" OR concordance OR verification) AND Africa",
+      "n": 100
+    },
+    {
+      "id": "Q7_evidence_photo",
+      "label": "Photo GPS evidence aid projects",
+      "search": "(geotagged OR \"GPS photo\" OR \"geo-tagged photo\") AND (verification OR monitoring) AND (aid OR NGO OR donor OR project)",
+      "n": 100
+    },
+    {
+      "id": "Q8_offline_field",
+      "label": "Offline field data collection",
+      "search": "offline AND \"data collection\" AND (ODK OR Kobo OR mobile) AND (health OR humanitarian OR agriculture)",
+      "n": 100
+    }
+  ],
+  "year_min": 2000,
+  "year_max": 2026
+}
