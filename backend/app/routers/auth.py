@@ -461,13 +461,17 @@ def resend_code(
         )
     except Exception as exc:  # noqa: BLE001
         print(f"WARNING: OTP resend failed for {payload.email}: {exc}")
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                "Envoi email indisponible pour le moment. "
-                "Réessayez dans une minute ou contactez le support."
-            ),
-        ) from exc
+        detail = (
+            "Envoi email indisponible pour le moment. "
+            "Réessayez dans une minute."
+        )
+        err = str(exc).lower()
+        if "rate_limit" in err or "rate limit" in err or "429" in err:
+            detail = (
+                "Limite d'envoi d'emails atteinte (quota gratuit). "
+                "Réessayez dans environ une heure, puis vérifiez spam."
+            )
+        raise HTTPException(status_code=503, detail=detail) from exc
     return RegisterOut(email=payload.email, message=msg)
 
 
