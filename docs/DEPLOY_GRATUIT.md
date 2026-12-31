@@ -53,6 +53,11 @@ Variables :
 
 Au 1er boot : admin démo + jeu IFRIZ.
 
+Si les logs montrent `Exited with status 128` ou `Port scan timeout` :
+1. Settings → **clear any custom Start Command** (garder le Dockerfile `CMD`)
+2. Manual Deploy → **Clear build cache & deploy**
+3. Vérifier `APP_ENV=demo` et `DATABASE_URL` (pooler Supabase)
+
 ---
 
 ## 3. Front statique (gratuit)

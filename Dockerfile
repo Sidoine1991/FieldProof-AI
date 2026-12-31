@@ -31,8 +31,7 @@ EXPOSE 8000
 # Render injecte $PORT ; en local on garde 8000.
 ENV PORT=8000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
-  CMD curl -fsS http://127.0.0.1:${PORT}/health || exit 1
+# Pas de HEALTHCHECK Docker : Render sonde $PORT lui-même (évite faux Port scan timeout).
 
 # Single worker: SQLite / rate-limit mémoire / lifespan ne sont pas multi-process safe.
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]
+CMD ["sh", "-c", "echo BINDING_PORT=${PORT:-8000} && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]

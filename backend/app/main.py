@@ -4,6 +4,7 @@ Caller: uvicorn. Hardened for prod: TrustedHost, security headers, docs off.
 User: « fais les tet de securité et reparer notre solution au deploiemznt »
 """
 
+import asyncio
 import os
 from contextlib import asynccontextmanager
 
@@ -33,15 +34,11 @@ from app.routers.auth import ensure_demo_admin
 _is_prod = (settings.app_env or "").lower() == "prod"
 
 
-@asynccontextmanager
-async def lifespan(_app: FastAPI):
-    assert_secure_runtime()
+def _run_boot_jobs() -> None:
+    """Seed / admin après ouverture du port (évite Port scan timeout Render)."""
     init_db()
-    if settings.seed_demo_on_boot and (settings.app_env or "").lower() in (
-        "demo",
-        "dev",
-    ):
-        # Catalogue avant admin : évite org orpheline sans results_frameworks.
+    env = (settings.app_env or "").lower()
+    if settings.seed_demo_on_boot and env in ("demo", "dev"):
         from app.seed_demo import seed
 
         try:
@@ -49,8 +46,30 @@ async def lifespan(_app: FastAPI):
         except Exception as exc:  # noqa: BLE001 — boot démo ne doit pas tuer l'API
             print(f"WARNING: seed_demo failed (API continues): {exc}")
     if settings.bootstrap_demo_admin:
-        ensure_demo_admin()
-    yield
+        try:
+            ensure_demo_admin()
+        except Exception as exc:  # noqa: BLE001
+            print(f"WARNING: ensure_demo_admin failed: {exc}")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    assert_secure_runtime()
+    # Bind $PORT tout de suite ; init DB/seed en tâche de fond.
+    boot = asyncio.create_task(asyncio.to_thread(_run_boot_jobs))
+    print(
+        f"BOOT app_env={settings.app_env!r} port={os.environ.get('PORT')!r} "
+        f"render={bool(os.environ.get('RENDER'))}"
+    )
+    try:
+        yield
+    finally:
+        if not boot.done():
+            boot.cancel()
+            try:
+                await boot
+            except (asyncio.CancelledError, Exception):
+                pass
 
 
 app = FastAPI(
