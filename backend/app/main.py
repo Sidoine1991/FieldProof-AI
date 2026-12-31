@@ -36,16 +36,19 @@ _is_prod = (settings.app_env or "").lower() == "prod"
 async def lifespan(_app: FastAPI):
     assert_secure_runtime()
     init_db()
-    if settings.bootstrap_demo_admin:
-        ensure_demo_admin()
     if settings.seed_demo_on_boot and (settings.app_env or "").lower() in (
         "demo",
         "dev",
     ):
-        # Sandbox recruteurs : jeu IFRIZ une fois (idempotent via seed).
+        # Catalogue avant admin : évite org orpheline sans results_frameworks.
         from app.seed_demo import seed
 
-        seed()
+        try:
+            seed()
+        except Exception as exc:  # noqa: BLE001 — boot démo ne doit pas tuer l'API
+            print(f"WARNING: seed_demo failed (API continues): {exc}")
+    if settings.bootstrap_demo_admin:
+        ensure_demo_admin()
     yield
 
 

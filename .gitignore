@@ -41,3 +41,9 @@ artifacts/
 *.mp4
 !frontend/public/fieldproof_ai_didacticiel_teaser.mp4
 frontend/dev-dist/
+
+.env.supabase
+backend/.env
+backend/.env.demo
+
+render.env.local

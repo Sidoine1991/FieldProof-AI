@@ -77,6 +77,16 @@ def upgrade_to_ifriz_catalogue() -> bool:
     donor = cane["donor"]
     ptba = cane["ptba"]
 
+    # Upgrade partiel impossible sans cadre : laisser seed() compléter le catalogue.
+    if not fetch_one(
+        "SELECT id FROM results_frameworks WHERE id = :id", {"id": FW_ID}
+    ):
+        print(
+            "Upgrade IFRIZ: results_frameworks absent — "
+            "seed() doit compléter le catalogue (skip upgrade)."
+        )
+        return False
+
     execute(
         "UPDATE organizations SET code=:code, name=:name, org_type=:otype WHERE id=:id",
         {
@@ -368,13 +378,18 @@ def upgrade_to_ifriz_catalogue() -> bool:
 
 def seed() -> None:
     init_db()
-    if not _ensure_empty_or_skip():
+    org_row = fetch_one(
+        "SELECT id FROM organizations WHERE id = :id", {"id": ORG_ID}
+    )
+    fw_row = fetch_one(
+        "SELECT id FROM results_frameworks WHERE id = :id", {"id": FW_ID}
+    )
+    # Org seule (ex. ensure_demo_admin) ≠ catalogue : on complète sans re-INSERT org.
+    if org_row and fw_row:
         print("Demo org already present — skip catalogue seed.")
         upgrade_to_ifriz_catalogue()
-        # Only extend if full catalogue exists (avoid FK fail after auth-only org).
-        if fetch_one("SELECT id FROM projects WHERE id = :id", {"id": PROJECT_ID}):
-            seed_finance_only()
-            _seed_orgintel()
+        seed_finance_only()
+        _seed_orgintel()
         return
 
     cane = load_ifriz_canevas()
@@ -384,19 +399,36 @@ def seed() -> None:
     fw = cane["framework"]
     ptba = cane["ptba"]
 
-    execute(
-        """
-        INSERT INTO organizations (id, code, name, org_type, country_code)
-        VALUES (:id, :code, :name, :otype, :cc)
-        """,
-        {
-            "id": ORG_ID,
-            "code": "IFRIZ-DEMO",
-            "name": "IFRIZ-Bénin (démo architecture FieldProof)",
-            "otype": "interprofession",
-            "cc": "BJ",
-        },
-    )
+    if org_row:
+        print("Org démo sans cadre résultats — complète le catalogue IFRIZ.")
+        execute(
+            """
+            UPDATE organizations
+            SET code=:code, name=:name, org_type=:otype, country_code=:cc
+            WHERE id=:id
+            """,
+            {
+                "id": ORG_ID,
+                "code": "IFRIZ-DEMO",
+                "name": "IFRIZ-Bénin (démo architecture FieldProof)",
+                "otype": "interprofession",
+                "cc": "BJ",
+            },
+        )
+    else:
+        execute(
+            """
+            INSERT INTO organizations (id, code, name, org_type, country_code)
+            VALUES (:id, :code, :name, :otype, :cc)
+            """,
+            {
+                "id": ORG_ID,
+                "code": "IFRIZ-DEMO",
+                "name": "IFRIZ-Bénin (démo architecture FieldProof)",
+                "otype": "interprofession",
+                "cc": "BJ",
+            },
+        )
     execute(
         "INSERT INTO donors (id, code, name) VALUES (:id, :code, :name)",
         {"id": DONOR_ID, "code": donor["code"], "name": donor["name"]},
