@@ -846,6 +846,43 @@ button.linkish {
   cursor: pointer;
 }
 
+.auth-landing {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 16px 40px;
+}
+
+.auth-landing-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 420px);
+  gap: 20px;
+  align-items: start;
+  margin-top: 12px;
+}
+
+.auth-why {
+  max-height: min(78vh, 920px);
+  overflow: auto;
+}
+
+.auth-panel {
+  position: sticky;
+  top: 12px;
+}
+
+@media (max-width: 900px) {
+  .auth-landing-grid {
+    grid-template-columns: 1fr;
+  }
+  .auth-panel {
+    position: static;
+    order: -1;
+  }
+  .auth-why {
+    max-height: none;
+  }
+}
+
 .secondary {
   background: #e5f0e9;
   color: #245b48;

@@ -18,7 +18,7 @@ import {
 } from './auth'
 import { listCountries } from './countries'
 import { db, type Activity, type Evidence } from './db'
-import PurposeBubble from './PurposeBubble'
+import PurposeBubble, { PurposeContent } from './PurposeBubble'
 import { syncPending } from './sync'
 import { captureGps } from './gps'
 import { fileToBase64, sha256Hex } from './hash'
@@ -71,7 +71,7 @@ function AuthShell({
   children: ReactNode
 }) {
   return (
-    <main>
+    <main className="auth-landing">
       <header>
         <BrandMark />
         <div>
@@ -79,11 +79,18 @@ function AuthShell({
           <small>Preuves terrain · revue S&E · suivi de projet</small>
         </div>
       </header>
-      <section className="panel" style={{ maxWidth: 520, margin: '24px auto' }}>
-        <small>COMPTE</small>
-        <h2>{title}</h2>
-        {children}
-      </section>
+      <div className="auth-landing-grid">
+        <section className="panel purpose-panel auth-why" aria-label="Pourquoi FieldProof">
+          <small>ACCUEIL</small>
+          <h2>Pourquoi FieldProof AI ?</h2>
+          <PurposeContent />
+        </section>
+        <section className="panel auth-panel">
+          <small>COMPTE</small>
+          <h2>{title}</h2>
+          {children}
+        </section>
+      </div>
     </main>
   )
 }

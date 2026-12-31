@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 from app import db
@@ -24,6 +24,16 @@ from app.deps import AuthUser, get_current_user
 from app.mailer import send_verification_email
 from app.middleware_security import check_login_rate_limit, rate_limit_response
 from app.security import create_access_token, hash_password, verify_password
+
+
+def _send_otp_safe(*, to_email: str, code: str, full_name: str) -> None:
+    """Background SMTP — never block the HTTP response on Gmail latency."""
+    try:
+        send_verification_email(
+            to_email=to_email, code=code, full_name=full_name
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(f"WARNING: OTP email failed for {to_email}: {exc}")
 
 router = APIRouter(tags=["auth"])
 
@@ -231,7 +241,11 @@ def sync_demo_admin_password_if_needed() -> None:
 
 
 @router.post("/register", response_model=RegisterOut)
-def register(payload: RegisterIn, request: Request) -> RegisterOut:
+def register(
+    payload: RegisterIn,
+    request: Request,
+    background_tasks: BackgroundTasks,
+) -> RegisterOut:
     client = request.client.host if request.client else "unknown"
     if not check_login_rate_limit(f"reg:{client}:{payload.email}"):
         return rate_limit_response()  # type: ignore[return-value]
@@ -250,14 +264,12 @@ def register(payload: RegisterIn, request: Request) -> RegisterOut:
         # Re-issue OTP for pending signup
         code = _issue_otp(existing["id"])
         full_name = f"{payload.first_name} {payload.last_name}".strip()
-        try:
-            send_verification_email(
-                to_email=payload.email, code=code, full_name=full_name
-            )
-        except Exception as exc:  # noqa: BLE001
-            raise HTTPException(
-                status_code=502, detail=f"Envoi email impossible: {exc}"
-            ) from exc
+        background_tasks.add_task(
+            _send_otp_safe,
+            to_email=payload.email,
+            code=code,
+            full_name=full_name,
+        )
         return RegisterOut(
             email=payload.email,
             message="Un code de vérification a été renvoyé à votre adresse email.",
@@ -317,14 +329,12 @@ def register(payload: RegisterIn, request: Request) -> RegisterOut:
         },
     )
     code = _issue_otp(uid)
-    try:
-        send_verification_email(
-            to_email=payload.email, code=code, full_name=full_name
-        )
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
-            status_code=502, detail=f"Envoi email impossible: {exc}"
-        ) from exc
+    background_tasks.add_task(
+        _send_otp_safe,
+        to_email=payload.email,
+        code=code,
+        full_name=full_name,
+    )
     return RegisterOut(
         email=payload.email,
         message="Inscription enregistrée. Vérifiez votre email pour le code.",
@@ -384,7 +394,11 @@ def verify_email(payload: VerifyEmailIn, request: Request) -> dict:
 
 
 @router.post("/resend-code", response_model=RegisterOut)
-def resend_code(payload: ResendCodeIn, request: Request) -> RegisterOut:
+def resend_code(
+    payload: ResendCodeIn,
+    request: Request,
+    background_tasks: BackgroundTasks,
+) -> RegisterOut:
     client = request.client.host if request.client else "unknown"
     if not check_login_rate_limit(f"resend:{client}:{payload.email}"):
         return rate_limit_response()  # type: ignore[return-value]
@@ -399,16 +413,12 @@ def resend_code(payload: ResendCodeIn, request: Request) -> RegisterOut:
         return RegisterOut(email=payload.email, message=msg)
 
     code = _issue_otp(user["id"])
-    try:
-        send_verification_email(
-            to_email=payload.email,
-            code=code,
-            full_name=user["full_name"] or payload.email,
-        )
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
-            status_code=502, detail=f"Envoi email impossible: {exc}"
-        ) from exc
+    background_tasks.add_task(
+        _send_otp_safe,
+        to_email=payload.email,
+        code=code,
+        full_name=user["full_name"] or payload.email,
+    )
     return RegisterOut(email=payload.email, message=msg)
 
 

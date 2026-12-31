@@ -46,7 +46,11 @@ def send_verification_email(*, to_email: str, code: str, full_name: str) -> None
         f"— FieldProof AI\n"
     )
 
-    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=30) as smtp:
+    # Keep SMTP short so free-tier cold starts + Gmail do not hang the HTTP request.
+    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=12) as smtp:
+        smtp.ehlo()
         smtp.starttls()
+        smtp.ehlo()
         smtp.login(settings.email_user, settings.email_pass)
         smtp.send_message(msg)
+        print(f"[mailer] OTP sent to {to_email}")

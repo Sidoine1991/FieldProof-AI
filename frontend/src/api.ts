@@ -9,6 +9,8 @@ import { clearSession, getAccessToken } from './auth'
 const API = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 /** Fail before the UI hangs forever when uvicorn/SQLite is wedged. */
 const FETCH_TIMEOUT_MS = 25_000
+/** Auth register/resend may hit a cold free-tier wake; keep a longer client budget. */
+const AUTH_MUTATION_TIMEOUT_MS = 45_000
 
 function authHeaders(): HeadersInit {
   const token = getAccessToken()
@@ -38,22 +40,23 @@ function raiseApiError(status: number, detail: string): never {
 async function apiFetch(
   path: string,
   init: RequestInit = {},
+  timeoutMs = FETCH_TIMEOUT_MS,
 ): Promise<Response> {
   try {
     return await fetch(`${API}${path}`, {
       ...init,
       headers: { ...authHeaders(), ...(init.headers ?? {}) },
-      signal: init.signal ?? abortSignal(FETCH_TIMEOUT_MS),
+      signal: init.signal ?? abortSignal(timeoutMs),
     })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'TimeoutError') {
       throw new Error(
-        `API timeout (${FETCH_TIMEOUT_MS / 1000}s) — backend indisponible ou saturé.`,
+        `API timeout (${timeoutMs / 1000}s) — backend indisponible ou saturé.`,
       )
     }
     if (e instanceof Error && e.name === 'AbortError') {
       throw new Error(
-        `API timeout (${FETCH_TIMEOUT_MS / 1000}s) — backend indisponible ou saturé.`,
+        `API timeout (${timeoutMs / 1000}s) — backend indisponible ou saturé.`,
       )
     }
     throw e
@@ -68,11 +71,19 @@ export async function apiGet(path: string): Promise<unknown> {
   return response.json()
 }
 
-export async function apiPost(path: string, body: unknown): Promise<unknown> {
-  const response = await apiFetch(path, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  })
+export async function apiPost(
+  path: string,
+  body: unknown,
+  timeoutMs = FETCH_TIMEOUT_MS,
+): Promise<unknown> {
+  const response = await apiFetch(
+    path,
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+    timeoutMs,
+  )
   if (!response.ok) {
     raiseApiError(response.status, await response.text())
   }
@@ -135,7 +146,11 @@ export type RegisterResponse = {
 export async function registerApi(
   payload: RegisterPayload,
 ): Promise<RegisterResponse> {
-  return (await apiPost('/api/v1/auth/register', payload)) as RegisterResponse
+  return (await apiPost(
+    '/api/v1/auth/register',
+    payload,
+    AUTH_MUTATION_TIMEOUT_MS,
+  )) as RegisterResponse
 }
 
 export async function verifyEmailApi(
@@ -151,9 +166,11 @@ export async function verifyEmailApi(
 export async function resendCodeApi(
   email: string,
 ): Promise<RegisterResponse> {
-  return (await apiPost('/api/v1/auth/resend-code', {
-    email,
-  })) as RegisterResponse
+  return (await apiPost(
+    '/api/v1/auth/resend-code',
+    { email },
+    AUTH_MUTATION_TIMEOUT_MS,
+  )) as RegisterResponse
 }
 
 /** Fetch binary (ex. preuve photo) with JWT — for <img> blob URLs. */
