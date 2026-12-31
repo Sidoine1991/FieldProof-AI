@@ -1,6 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import AdminApp from './admin/AdminApp'
-import { fetchList, loginApi, type ListResponse } from './api'
+import {
+  fetchList,
+  loginApi,
+  registerApi,
+  resendCodeApi,
+  verifyEmailApi,
+  type ListResponse,
+} from './api'
 import {
   clearSession,
   getDeviceId,
@@ -9,11 +16,14 @@ import {
   saveSession,
   type Session,
 } from './auth'
+import { listCountries } from './countries'
 import { db, type Activity, type Evidence } from './db'
 import PurposeBubble from './PurposeBubble'
 import { syncPending } from './sync'
 import { captureGps } from './gps'
 import { fileToBase64, sha256Hex } from './hash'
+
+type AuthView = 'login' | 'register' | 'verify'
 
 type AppMode = 'field' | 'admin'
 
@@ -53,17 +63,58 @@ function BrandMark() {
   )
 }
 
+function AuthShell({
+  title,
+  children,
+}: {
+  title: string
+  children: ReactNode
+}) {
+  return (
+    <main>
+      <header>
+        <BrandMark />
+        <div>
+          <b>FieldProof AI</b>
+          <small>Preuves terrain · revue S&E · suivi de projet</small>
+        </div>
+      </header>
+      <section className="panel" style={{ maxWidth: 520, margin: '24px auto' }}>
+        <small>COMPTE</small>
+        <h2>{title}</h2>
+        {children}
+      </section>
+    </main>
+  )
+}
+
 function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
-  const [email, setEmail] = useState('admin@demo.fieldproof.local')
-  // Must match Render DEMO_ADMIN_PASSWORD (not the forbidden default).
-  const [password, setPassword] = useState('RecruteurDemo2026!')
+  const [view, setView] = useState<AuthView>('login')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [pendingEmail, setPendingEmail] = useState('')
   const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
 
-  async function submit(e: React.FormEvent) {
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const [address, setAddress] = useState('')
+  const [jobTitle, setJobTitle] = useState('')
+  const [orgName, setOrgName] = useState('')
+  const [birthYear, setBirthYear] = useState('')
+  const [phone, setPhone] = useState('')
+  const [country, setCountry] = useState('BJ')
+  const [password2, setPassword2] = useState('')
+  const [otp, setOtp] = useState('')
+
+  const countries = useMemo(() => listCountries('fr'), [])
+
+  async function submitLogin(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
     setError('')
+    setInfo('')
     try {
       const res = await loginApi(email.trim(), password)
       const session: Session = {
@@ -77,33 +128,101 @@ function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
       saveSession(session)
       onLogin(session)
     } catch (err) {
+      const msg = (err as Error).message
+      setError(msg)
+      if (msg.includes('non vérifié') || msg.includes('403')) {
+        setPendingEmail(email.trim())
+        setView('verify')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitRegister(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    setInfo('')
+    if (password !== password2) {
+      setError('Les mots de passe ne correspondent pas.')
+      setBusy(false)
+      return
+    }
+    try {
+      const res = await registerApi({
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        address: address.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+        job_title: jobTitle.trim(),
+        organization_name: orgName.trim(),
+        birth_year: Number(birthYear),
+        phone: phone.trim(),
+        country_code: country,
+      })
+      setPendingEmail(res.email)
+      setInfo(res.message)
+      setView('verify')
+    } catch (err) {
       setError((err as Error).message)
     } finally {
       setBusy(false)
     }
   }
 
-  return (
-    <main>
-      <header>
-        <BrandMark />
-        <div>
-          <b>FieldProof AI</b>
-          <small>Preuves terrain · revue S&E · suivi de projet</small>
-        </div>
-      </header>
-      <section className="panel" style={{ maxWidth: 440, margin: '24px auto' }}>
-        <small>CONNEXION</small>
-        <h2>Se connecter</h2>
+  async function submitVerify(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    setInfo('')
+    try {
+      const res = await verifyEmailApi(pendingEmail || email.trim(), otp.trim())
+      setInfo(res.message)
+      setView('login')
+      setPassword('')
+      setOtp('')
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function resend() {
+    setBusy(true)
+    setError('')
+    try {
+      const res = await resendCodeApi(pendingEmail || email.trim())
+      setInfo(res.message)
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (view === 'register') {
+    return (
+      <AuthShell title="Créer un compte">
         <p className="muted">
-          FieldProof relie les activités de terrain, les preuves et le suivi
-          du projet. Votre S&E et votre compta restent les références.
+          Renseignez vos informations. Un code de vérification sera envoyé
+          à votre adresse email.
         </p>
-        <p className="muted">
-          Compte démo : <code>admin@demo.fieldproof.local</code> /{' '}
-          <code>RecruteurDemo2026!</code>
-        </p>
-        <form onSubmit={submit}>
+        <form onSubmit={submitRegister}>
+          <label>
+            Prénom
+            <input required value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+          </label>
+          <label>
+            Nom
+            <input required value={lastName} onChange={(e) => setLastName(e.target.value)} />
+          </label>
+          <label>
+            Adresse
+            <input required value={address} onChange={(e) => setAddress(e.target.value)} />
+          </label>
           <label>
             Email
             <input
@@ -118,16 +237,144 @@ function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
             <input
               type="password"
               required
-              minLength={6}
+              minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
           </label>
-          <button disabled={busy}>{busy ? 'Connexion…' : 'Entrer'}</button>
+          <label>
+            Confirmer le mot de passe
+            <input
+              type="password"
+              required
+              minLength={8}
+              value={password2}
+              onChange={(e) => setPassword2(e.target.value)}
+            />
+          </label>
+          <label>
+            Métier / fonction
+            <input required value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
+          </label>
+          <label>
+            Organisation
+            <input required value={orgName} onChange={(e) => setOrgName(e.target.value)} />
+          </label>
+          <label>
+            Année de naissance
+            <input
+              type="number"
+              required
+              min={1920}
+              max={2015}
+              value={birthYear}
+              onChange={(e) => setBirthYear(e.target.value)}
+            />
+          </label>
+          <label>
+            Téléphone
+            <input required value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </label>
+          <label>
+            Pays
+            <select required value={country} onChange={(e) => setCountry(e.target.value)}>
+              {countries.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button disabled={busy}>{busy ? 'Inscription…' : "S'inscrire"}</button>
         </form>
+        <p className="muted">
+          Déjà un compte ?{' '}
+          <button type="button" className="linkish" onClick={() => { setView('login'); setError('') }}>
+            Se connecter
+          </button>
+        </p>
         {error && <p className="error">{error}</p>}
-      </section>
-    </main>
+        {info && <p className="muted">{info}</p>}
+      </AuthShell>
+    )
+  }
+
+  if (view === 'verify') {
+    return (
+      <AuthShell title="Vérifier votre email">
+        <p className="muted">
+          Un code à 6 chiffres a été envoyé à{' '}
+          <code>{pendingEmail || email}</code>. Saisissez-le pour activer
+          votre compte.
+        </p>
+        <form onSubmit={submitVerify}>
+          <label>
+            Code
+            <input
+              required
+              inputMode="numeric"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              value={otp}
+              onChange={(e) => setOtp(e.target.value)}
+            />
+          </label>
+          <button disabled={busy}>{busy ? 'Validation…' : 'Valider'}</button>
+        </form>
+        <p className="muted">
+          <button type="button" className="linkish" disabled={busy} onClick={() => void resend()}>
+            Renvoyer le code
+          </button>
+          {' · '}
+          <button type="button" className="linkish" onClick={() => { setView('login'); setError('') }}>
+            Retour connexion
+          </button>
+        </p>
+        {error && <p className="error">{error}</p>}
+        {info && <p className="muted">{info}</p>}
+      </AuthShell>
+    )
+  }
+
+  return (
+    <AuthShell title="Se connecter">
+      <p className="muted">
+        FieldProof relie les activités de terrain, les preuves et le suivi
+        du projet. Créez un compte ou connectez-vous avec vos identifiants.
+      </p>
+      <form onSubmit={submitLogin}>
+        <label>
+          Email
+          <input
+            type="email"
+            required
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+        <label>
+          Mot de passe
+          <input
+            type="password"
+            required
+            minLength={6}
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
+        <button disabled={busy}>{busy ? 'Connexion…' : 'Entrer'}</button>
+      </form>
+      <p className="muted">
+        Pas encore de compte ?{' '}
+        <button type="button" className="linkish" onClick={() => { setView('register'); setError('') }}>
+          S&apos;inscrire
+        </button>
+      </p>
+      {error && <p className="error">{error}</p>}
+      {info && <p className="muted">{info}</p>}
+    </AuthShell>
   )
 }
 

@@ -1,27 +1,42 @@
-"""Login / me / bootstrap demo admin.
+"""Login / register / email verify / optional demo bootstrap.
 
 Caller: main.py include_router(auth.router, prefix=/api/v1/auth).
-No prior auth router. Tables: users, memberships. User: « continu » Phase 1.
+Tables: users, memberships, organizations, email_verification_codes.
+User: « CONTINU » execute plan register + OTP email.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
+import secrets
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app import db
 from app.config import settings
 from app.deps import AuthUser, get_current_user
+from app.mailer import send_verification_email
 from app.middleware_security import check_login_rate_limit, rate_limit_response
 from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(tags=["auth"])
 
 DEMO_ORG_ID = "00000000-0000-4000-8000-000000000001"
+_COUNTRY_RE = re.compile(r"^[A-Z]{2}$")
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _normalize_email(v: str) -> str:
+    email = v.strip().lower()
+    if not _EMAIL_RE.match(email):
+        raise ValueError("email invalide")
+    return email
 
 
 class LoginIn(BaseModel):
@@ -40,7 +55,107 @@ class LoginOut(BaseModel):
     roles: list[str]
 
 
+class RegisterIn(BaseModel):
+    first_name: str = Field(min_length=1, max_length=128)
+    last_name: str = Field(min_length=1, max_length=128)
+    address: str = Field(min_length=3, max_length=500)
+    email: str = Field(min_length=5, max_length=255)
+    password: str = Field(min_length=8, max_length=128)
+    job_title: str = Field(min_length=1, max_length=255)
+    organization_name: str = Field(min_length=2, max_length=255)
+    birth_year: int = Field(ge=1920, le=2015)
+    phone: str = Field(min_length=6, max_length=64)
+    country_code: str = Field(min_length=2, max_length=2)
+
+    @field_validator("country_code")
+    @classmethod
+    def upper_country(cls, v: str) -> str:
+        code = v.strip().upper()
+        if not _COUNTRY_RE.match(code):
+            raise ValueError("country_code must be ISO alpha-2")
+        return code
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        return _normalize_email(v)
+
+
+class RegisterOut(BaseModel):
+    email: str
+    message: str
+
+
+class VerifyEmailIn(BaseModel):
+    email: str = Field(min_length=5, max_length=255)
+    code: str = Field(min_length=6, max_length=6)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        return _normalize_email(v)
+
+    @field_validator("code")
+    @classmethod
+    def digits_only(cls, v: str) -> str:
+        code = v.strip()
+        if not code.isdigit() or len(code) != 6:
+            raise ValueError("code must be 6 digits")
+        return code
+
+
+class ResendCodeIn(BaseModel):
+    email: str = Field(min_length=5, max_length=255)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        return _normalize_email(v)
+
+
+def _otp_hash(code: str) -> str:
+    material = f"{settings.jwt_secret}:{code}".encode()
+    return hashlib.sha256(material).hexdigest()
+
+
+def _org_code_from_name(name: str) -> str:
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", name.strip().upper()).strip("-")
+    slug = (slug or "ORG")[:24]
+    return f"{slug}-{secrets.token_hex(2).upper()}"
+
+
+def _issue_otp(user_id: str) -> str:
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    expires = datetime.now(timezone.utc) + timedelta(
+        minutes=max(5, int(settings.email_otp_ttl_minutes))
+    )
+    db.execute(
+        """
+        UPDATE email_verification_codes
+        SET consumed_at = CURRENT_TIMESTAMP
+        WHERE user_id = :uid AND consumed_at IS NULL
+        """,
+        {"uid": user_id},
+    )
+    db.execute(
+        """
+        INSERT INTO email_verification_codes
+            (id, user_id, code_hash, expires_at)
+        VALUES (:id, :uid, :ch, :exp)
+        """,
+        {
+            "id": str(uuid4()),
+            "uid": user_id,
+            "ch": _otp_hash(code),
+            "exp": expires.replace(tzinfo=None),
+        },
+    )
+    return code
+
+
 def ensure_demo_admin() -> None:
+    if not settings.bootstrap_demo_admin:
+        return
     existing = db.fetch_one(
         "SELECT id FROM users WHERE email = :e",
         {"e": settings.demo_admin_email},
@@ -63,8 +178,10 @@ def ensure_demo_admin() -> None:
     uid = str(uuid4())
     db.execute(
         """
-        INSERT INTO users (id, email, full_name, password_hash, is_active)
-        VALUES (:id, :email, :name, :ph, 1)
+        INSERT INTO users (
+            id, email, full_name, password_hash, is_active, email_verified_at
+        )
+        VALUES (:id, :email, :name, :ph, 1, CURRENT_TIMESTAMP)
         """,
         {
             "id": uid,
@@ -90,10 +207,7 @@ def ensure_demo_admin() -> None:
 
 
 def sync_demo_admin_password_if_needed() -> None:
-    """Boot-only: align demo admin hash with DEMO_ADMIN_PASSWORD when verify fails.
-
-    Sandbox (`app_env=demo`) only. Not called from the login path.
-    """
+    """Boot-only: align demo admin hash with DEMO_ADMIN_PASSWORD when verify fails."""
     if (settings.app_env or "").lower() != "demo" or not settings.bootstrap_demo_admin:
         return
     existing = db.fetch_one(
@@ -105,7 +219,7 @@ def sync_demo_admin_password_if_needed() -> None:
     try:
         if verify_password(settings.demo_admin_password, existing["password_hash"]):
             return
-    except Exception:  # noqa: BLE001 — broken hash/backend still needs reset
+    except Exception:  # noqa: BLE001
         pass
     db.execute(
         "UPDATE users SET password_hash = :ph WHERE id = :id",
@@ -116,19 +230,209 @@ def sync_demo_admin_password_if_needed() -> None:
     )
 
 
+@router.post("/register", response_model=RegisterOut)
+def register(payload: RegisterIn, request: Request) -> RegisterOut:
+    client = request.client.host if request.client else "unknown"
+    if not check_login_rate_limit(f"reg:{client}:{payload.email}"):
+        return rate_limit_response()  # type: ignore[return-value]
+
+    existing = db.fetch_one(
+        "SELECT id, email_verified_at FROM users WHERE email = :e",
+        {"e": payload.email},
+    )
+    if existing and existing.get("email_verified_at"):
+        # Anti-enumeration: same message as success path intent
+        raise HTTPException(
+            status_code=400,
+            detail="Impossible de créer ce compte. Connectez-vous ou réessayez.",
+        )
+    if existing and not existing.get("email_verified_at"):
+        # Re-issue OTP for pending signup
+        code = _issue_otp(existing["id"])
+        full_name = f"{payload.first_name} {payload.last_name}".strip()
+        try:
+            send_verification_email(
+                to_email=payload.email, code=code, full_name=full_name
+            )
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(
+                status_code=502, detail=f"Envoi email impossible: {exc}"
+            ) from exc
+        return RegisterOut(
+            email=payload.email,
+            message="Un code de vérification a été renvoyé à votre adresse email.",
+        )
+
+    org_id = str(uuid4())
+    uid = str(uuid4())
+    full_name = f"{payload.first_name} {payload.last_name}".strip()
+    db.execute(
+        """
+        INSERT INTO organizations (id, code, name, org_type, country_code)
+        VALUES (:id, :code, :name, 'ngo', :cc)
+        """,
+        {
+            "id": org_id,
+            "code": _org_code_from_name(payload.organization_name),
+            "name": payload.organization_name.strip(),
+            "cc": payload.country_code,
+        },
+    )
+    db.execute(
+        """
+        INSERT INTO users (
+            id, email, full_name, first_name, last_name, address, job_title,
+            birth_year, phone, country_code, password_hash, is_active,
+            email_verified_at
+        )
+        VALUES (
+            :id, :email, :full_name, :fn, :ln, :addr, :job,
+            :by, :phone, :cc, :ph, 0, NULL
+        )
+        """,
+        {
+            "id": uid,
+            "email": payload.email,
+            "full_name": full_name,
+            "fn": payload.first_name.strip(),
+            "ln": payload.last_name.strip(),
+            "addr": payload.address.strip(),
+            "job": payload.job_title.strip(),
+            "by": payload.birth_year,
+            "phone": payload.phone.strip(),
+            "cc": payload.country_code,
+            "ph": hash_password(payload.password),
+        },
+    )
+    db.execute(
+        """
+        INSERT INTO memberships (id, user_id, organization_id, roles_json, is_active)
+        VALUES (:id, :uid, :org, :roles, 1)
+        """,
+        {
+            "id": str(uuid4()),
+            "uid": uid,
+            "org": org_id,
+            "roles": json.dumps(["org_admin"]),
+        },
+    )
+    code = _issue_otp(uid)
+    try:
+        send_verification_email(
+            to_email=payload.email, code=code, full_name=full_name
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(
+            status_code=502, detail=f"Envoi email impossible: {exc}"
+        ) from exc
+    return RegisterOut(
+        email=payload.email,
+        message="Inscription enregistrée. Vérifiez votre email pour le code.",
+    )
+
+
+@router.post("/verify-email")
+def verify_email(payload: VerifyEmailIn, request: Request) -> dict:
+    client = request.client.host if request.client else "unknown"
+    if not check_login_rate_limit(f"ver:{client}:{payload.email}"):
+        return rate_limit_response()  # type: ignore[return-value]
+
+    user = db.fetch_one(
+        "SELECT id, email_verified_at FROM users WHERE email = :e",
+        {"e": payload.email},
+    )
+    if not user:
+        raise HTTPException(status_code=400, detail="Code invalide ou expiré")
+    if user.get("email_verified_at"):
+        return {"ok": True, "message": "Email déjà vérifié. Vous pouvez vous connecter."}
+
+    row = db.fetch_one(
+        """
+        SELECT id, code_hash, expires_at FROM email_verification_codes
+        WHERE user_id = :uid AND consumed_at IS NULL
+        ORDER BY created_at DESC
+        """,
+        {"uid": user["id"]},
+    )
+    if not row:
+        raise HTTPException(status_code=400, detail="Code invalide ou expiré")
+
+    exp = row["expires_at"]
+    if isinstance(exp, str):
+        exp = datetime.fromisoformat(exp.replace("Z", ""))
+    if getattr(exp, "tzinfo", None) is not None:
+        exp = exp.replace(tzinfo=None)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    if exp < now:
+        raise HTTPException(status_code=400, detail="Code invalide ou expiré")
+    if row["code_hash"] != _otp_hash(payload.code):
+        raise HTTPException(status_code=400, detail="Code invalide ou expiré")
+
+    db.execute(
+        "UPDATE email_verification_codes SET consumed_at = CURRENT_TIMESTAMP WHERE id = :id",
+        {"id": row["id"]},
+    )
+    db.execute(
+        """
+        UPDATE users
+        SET email_verified_at = CURRENT_TIMESTAMP, is_active = 1
+        WHERE id = :id
+        """,
+        {"id": user["id"]},
+    )
+    return {"ok": True, "message": "Email vérifié. Vous pouvez vous connecter."}
+
+
+@router.post("/resend-code", response_model=RegisterOut)
+def resend_code(payload: ResendCodeIn, request: Request) -> RegisterOut:
+    client = request.client.host if request.client else "unknown"
+    if not check_login_rate_limit(f"resend:{client}:{payload.email}"):
+        return rate_limit_response()  # type: ignore[return-value]
+
+    user = db.fetch_one(
+        "SELECT id, full_name, email_verified_at FROM users WHERE email = :e",
+        {"e": payload.email},
+    )
+    # Always same response shape to limit enumeration
+    msg = "Si un compte est en attente, un nouveau code a été envoyé."
+    if not user or user.get("email_verified_at"):
+        return RegisterOut(email=payload.email, message=msg)
+
+    code = _issue_otp(user["id"])
+    try:
+        send_verification_email(
+            to_email=payload.email,
+            code=code,
+            full_name=user["full_name"] or payload.email,
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(
+            status_code=502, detail=f"Envoi email impossible: {exc}"
+        ) from exc
+    return RegisterOut(email=payload.email, message=msg)
+
+
 @router.post("/login", response_model=LoginOut)
 def login(payload: LoginIn, request: Request) -> LoginOut:
-    # Rate-limit brute force (OWASP) — in-memory OK for single-worker deploy.
     client = request.client.host if request.client else "unknown"
     if not check_login_rate_limit(f"{client}:{payload.email.lower().strip()}"):
         return rate_limit_response()  # type: ignore[return-value]
     ensure_demo_admin()
     user = db.fetch_one(
-        "SELECT id, email, full_name, password_hash, is_active FROM users "
-        "WHERE email = :e",
+        """
+        SELECT id, email, full_name, password_hash, is_active, email_verified_at
+        FROM users WHERE email = :e
+        """,
         {"e": payload.email.lower().strip()},
     )
-    if not user or not user.get("is_active"):
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    if not user.get("email_verified_at"):
+        raise HTTPException(
+            status_code=403,
+            detail="Email non vérifié. Entrez le code reçu par email.",
+        )
+    if not user.get("is_active"):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     if not verify_password(payload.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid credentials")

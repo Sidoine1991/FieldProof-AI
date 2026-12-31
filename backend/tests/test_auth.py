@@ -15,7 +15,10 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB.as_posix()}"
 os.environ["JWT_SECRET"] = "test-secret"
 os.environ["DEMO_ADMIN_EMAIL"] = "admin@demo.fieldproof.local"
 os.environ["DEMO_ADMIN_PASSWORD"] = "demo-admin-change-me"
+os.environ["BOOTSTRAP_DEMO_ADMIN"] = "true"
 os.environ["APP_ENV"] = "test"
+os.environ["EMAIL_USER"] = ""
+os.environ["EMAIL_PASS"] = ""
 
 from fastapi.testclient import TestClient  # noqa: E402
 

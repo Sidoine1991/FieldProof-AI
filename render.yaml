@@ -13,9 +13,9 @@ services:
       - key: APP_ENV
         value: demo
       - key: BOOTSTRAP_DEMO_ADMIN
-        value: "true"
+        value: "false"
       - key: SEED_DEMO_ON_BOOT
-        value: "true"
+        value: "false"
       - key: JWT_SECRET
         generateValue: true
       - key: DEMO_ADMIN_EMAIL
@@ -30,6 +30,18 @@ services:
         value: ".onrender.com"
       - key: STORAGE_ROOT
         value: /app/storage
+      - key: EMAIL_USER
+        sync: false
+      - key: EMAIL_PASS
+        sync: false
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: EMAIL_FROM_NAME
+        value: FieldProof AI
+      - key: EMAIL_OTP_TTL_MINUTES
+        value: "15"
 
   - type: web
     name: fieldproof-web

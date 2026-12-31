@@ -1,7 +1,7 @@
 """Password hashing + JWT.
 
-Caller: routers/auth.py, deps.py. No prior security.py.
-Schemas: JWT claims (sub, org_id, roles). User: « continu » Phase 1 auth.
+Caller: routers/auth.py, deps.py. Uses bcrypt directly (passlib broken on bcrypt>=4.1).
+Schemas: JWT claims (sub, org_id, roles). User: « CONTINU » register + login.
 """
 
 from __future__ import annotations
@@ -9,26 +9,30 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import bcrypt
 import jwt
-from passlib.context import CryptContext
 
 from app.config import settings
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
 
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    raw = password.encode("utf-8")
+    if len(raw) > 72:
+        raw = raw[:72]
+    return bcrypt.hashpw(raw, bcrypt.gensalt()).decode("utf-8")
 
 
 def verify_password(password: str, password_hash: str) -> bool:
-    return pwd_context.verify(password, password_hash)
+    raw = password.encode("utf-8")
+    if len(raw) > 72:
+        raw = raw[:72]
+    try:
+        return bcrypt.checkpw(raw, password_hash.encode("utf-8"))
+    except ValueError:
+        return False
 
 
 def create_access_token(claims: dict[str, Any]) -> str:
-    # Called by routers/auth.py login. Writes JWT claims (exp/iss/aud).
-    # OWASP FastAPI cheat sheet — explicit algorithms + required claims.
-    # User: « fais les tet de securité et reparer notre solution au deploiemznt »
     payload = {
         **claims,
         "exp": datetime.now(timezone.utc)
@@ -43,7 +47,6 @@ def create_access_token(claims: dict[str, Any]) -> str:
 
 
 def decode_access_token(token: str) -> dict[str, Any]:
-    # Called by deps.get_current_user. Reads Authorization Bearer JWT.
     return jwt.decode(
         token,
         settings.jwt_secret,

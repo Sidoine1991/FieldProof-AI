@@ -4,9 +4,8 @@ sqlalchemy==2.0.36
 psycopg[binary]==3.2.3
 pydantic-settings==2.7.0
 PyJWT==2.10.1
-passlib[bcrypt]==1.7.4
-# passlib 1.7.4 needs bcrypt.__about__; bcrypt>=4.1 removed it → login always 401
-bcrypt==4.0.1
+# Direct bcrypt (passlib 1.7.4 breaks on bcrypt>=4.1)
+bcrypt==4.2.1
 alembic==1.14.0
 python-multipart==0.0.20
 httpx==0.28.1

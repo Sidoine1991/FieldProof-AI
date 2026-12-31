@@ -261,8 +261,25 @@ CREATE TABLE IF NOT EXISTS users (
     id VARCHAR(36) PRIMARY KEY,
     email VARCHAR(255) NOT NULL UNIQUE,
     full_name VARCHAR(255) NOT NULL,
+    first_name VARCHAR(128),
+    last_name VARCHAR(128),
+    address TEXT,
+    job_title VARCHAR(255),
+    birth_year INTEGER,
+    phone VARCHAR(64),
+    country_code VARCHAR(8),
     password_hash VARCHAR(255) NOT NULL,
+    email_verified_at TIMESTAMP,
     is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS email_verification_codes (
+    id VARCHAR(36) PRIMARY KEY,
+    user_id VARCHAR(36) NOT NULL REFERENCES users(id),
+    code_hash VARCHAR(128) NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    consumed_at TIMESTAMP,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -533,10 +550,33 @@ _SQLITE_COLUMN_PATCHES: dict[str, list[tuple[str, str]]] = {
     ],
 }
 
+_USER_COLUMN_PATCHES: list[tuple[str, str]] = [
+    ("first_name", "VARCHAR(128)"),
+    ("last_name", "VARCHAR(128)"),
+    ("address", "TEXT"),
+    ("job_title", "VARCHAR(255)"),
+    ("birth_year", "INTEGER"),
+    ("phone", "VARCHAR(64)"),
+    ("country_code", "VARCHAR(8)"),
+    ("email_verified_at", "TIMESTAMP"),
+]
+
 
 def _existing_columns(conn, table: str) -> set[str]:  # noqa: ANN001
-    rows = conn.execute(text(f"PRAGMA table_info({table})")).fetchall()
-    return {str(r[1]) for r in rows}
+    url = str(engine.url)
+    if url.startswith("sqlite"):
+        rows = conn.execute(text(f"PRAGMA table_info({table})")).fetchall()
+        return {str(r[1]) for r in rows}
+    rows = conn.execute(
+        text(
+            """
+            SELECT column_name FROM information_schema.columns
+            WHERE table_schema = current_schema() AND table_name = :t
+            """
+        ),
+        {"t": table},
+    ).fetchall()
+    return {str(r[0]) for r in rows}
 
 
 def _rebuild_evidences_fk_to_realizations(conn) -> None:  # noqa: ANN001
@@ -652,6 +692,31 @@ def ensure_sqlite_schema_patches() -> None:
         _rebuild_evidences_fk_to_realizations(conn)
 
 
+def ensure_user_schema_patches() -> None:
+    """Portable ALTER for registration profile columns (SQLite + Postgres)."""
+    with engine.begin() as conn:
+        try:
+            existing = _existing_columns(conn, "users")
+        except Exception:
+            return
+        if not existing:
+            return
+        for name, ddl in _USER_COLUMN_PATCHES:
+            if name in existing:
+                continue
+            conn.execute(text(f"ALTER TABLE users ADD COLUMN {name} {ddl}"))
+        # Existing active accounts (e.g. legacy demo) count as verified.
+        conn.execute(
+            text(
+                """
+                UPDATE users
+                SET email_verified_at = COALESCE(email_verified_at, CURRENT_TIMESTAMP)
+                WHERE is_active = 1 AND email_verified_at IS NULL
+                """
+            )
+        )
+
+
 def init_db() -> None:
     with engine.begin() as conn:
         for stmt in SCHEMA_SQL.strip().split(";"):
@@ -659,6 +724,7 @@ def init_db() -> None:
             if s:
                 conn.execute(text(s))
     ensure_sqlite_schema_patches()
+    ensure_user_schema_patches()
 
 
 def fetch_all(sql: str, params: dict | None = None) -> list[dict]:

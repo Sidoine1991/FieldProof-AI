@@ -114,6 +114,48 @@ export async function loginApi(
   return (await apiPost('/api/v1/auth/login', { email, password })) as LoginResponse
 }
 
+export type RegisterPayload = {
+  first_name: string
+  last_name: string
+  address: string
+  email: string
+  password: string
+  job_title: string
+  organization_name: string
+  birth_year: number
+  phone: string
+  country_code: string
+}
+
+export type RegisterResponse = {
+  email: string
+  message: string
+}
+
+export async function registerApi(
+  payload: RegisterPayload,
+): Promise<RegisterResponse> {
+  return (await apiPost('/api/v1/auth/register', payload)) as RegisterResponse
+}
+
+export async function verifyEmailApi(
+  email: string,
+  code: string,
+): Promise<{ ok: boolean; message: string }> {
+  return (await apiPost('/api/v1/auth/verify-email', {
+    email,
+    code,
+  })) as { ok: boolean; message: string }
+}
+
+export async function resendCodeApi(
+  email: string,
+): Promise<RegisterResponse> {
+  return (await apiPost('/api/v1/auth/resend-code', {
+    email,
+  })) as RegisterResponse
+}
+
 /** Fetch binary (ex. preuve photo) with JWT — for <img> blob URLs. */
 export async function apiGetBlob(path: string): Promise<Blob> {
   const response = await apiFetch(path)

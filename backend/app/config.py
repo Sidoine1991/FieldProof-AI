@@ -34,6 +34,13 @@ class Settings(BaseSettings):
     seed_demo_on_boot: bool = False  # demo public : peupler IFRIZ au 1er démarrage
     storage_root: str = "./storage"
     login_rate_limit_per_min: int = 20
+    # SMTP (Gmail App Password) — never commit real values
+    email_user: str = ""
+    email_pass: str = ""
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    email_from_name: str = "FieldProof AI"
+    email_otp_ttl_minutes: int = 15
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
@@ -42,9 +49,15 @@ is_sqlite = settings.database_url.startswith("sqlite")
 
 
 def reload_settings() -> Settings:
-    """Re-read env (needed when pytest modules set DATABASE_URL after first import)."""
-    global settings, is_sqlite
-    settings = Settings()
+    """Re-read env (needed when pytest modules set DATABASE_URL after first import).
+
+    Mutates the existing Settings instance in place so modules that did
+    `from app.config import settings` keep seeing current values.
+    """
+    global is_sqlite
+    fresh = Settings()
+    for key, value in fresh.__dict__.items():
+        object.__setattr__(settings, key, value)
     is_sqlite = settings.database_url.startswith("sqlite")
     return settings
 
@@ -62,10 +75,17 @@ def assert_secure_runtime() -> None:
         raise RuntimeError(
             "JWT_SECRET must be a strong unique secret (≥32 chars) outside dev/test"
         )
-    if settings.demo_admin_password == DEFAULT_DEMO_PASSWORD:
+    if (
+        settings.bootstrap_demo_admin
+        and settings.demo_admin_password == DEFAULT_DEMO_PASSWORD
+    ):
         raise RuntimeError("DEMO_ADMIN_PASSWORD must be changed outside dev/test")
     if env == "prod" and settings.bootstrap_demo_admin:
         raise RuntimeError("BOOTSTRAP_DEMO_ADMIN must be false in prod")
+    if env not in ("dev", "test") and not (
+        settings.email_user and settings.email_pass
+    ):
+        raise RuntimeError("EMAIL_USER and EMAIL_PASS required outside dev/test")
     if "*" in settings.cors_origins:
         raise RuntimeError("CORS_ORIGINS must not use wildcard in production")
     if settings.jwt_expire_minutes > 1440:
