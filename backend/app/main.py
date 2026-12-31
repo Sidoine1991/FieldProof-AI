@@ -83,14 +83,35 @@ if _env == "demo" or (_render_host and os.environ.get("RENDER")):
 elif _hosts:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_hosts)
 
+_cors_origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+# Démo : Static Site Render + Vite local sans coller l’URL exacte à chaque fois.
+_cors_regex = (
+    r"https://.*\.onrender\.com"
+    if _env == "demo"
+    else None
+)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
+    allow_origins=_cors_origins,
+    allow_origin_regex=_cors_regex,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Accept"],
 )
 app.add_middleware(SecurityHeadersMiddleware)
+
+
+@app.get("/")
+def root() -> dict:
+    """Évite un 404 nu sur l’URL publique Render (c’est l’API, pas le front)."""
+    return {
+        "service": "fieldproof-api",
+        "status": "ok",
+        "health": "/health",
+        "login": "POST /api/v1/auth/login",
+        "hint": "Déployer le Static Site frontend ; cette URL est uniquement l’API.",
+    }
+
 
 app.include_router(health.router)
 app.include_router(auth.router, prefix="/api/v1/auth")
