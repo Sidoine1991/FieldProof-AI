@@ -9,6 +9,20 @@ budget et rapports.
 - **Données** : jeu de démonstration (pas de données réelles d’ONG)
 - **Compte démo :** `admin@demo.fieldproof.local` / `demo-admin-change-me`
 
+## Où trouver le contenu « produit »
+
+| Contenu | Emplacement |
+|---------|-------------|
+| Page **Pourquoi** (texte + images) | `frontend/src/PurposeBubble.tsx` — visible dans l’app (onglet Pourquoi / bouton ?) |
+| Images illustratives | `frontend/public/hero/` (terrain, admin, budget, planning…) |
+| Logo | `frontend/public/fieldproof_ai_logo.png` |
+| **Teaser** vidéo | `frontend/public/fieldproof_ai_didacticiel_teaser.mp4` |
+| Didacticiel HTML | `frontend/public/didacticiel.html` → http://127.0.0.1:5173/didacticiel.html |
+| Positionnement / solution | [`docs/POSITIONNEMENT_FIELDPROOF_TRACABILITE.md`](docs/POSITIONNEMENT_FIELDPROOF_TRACABILITE.md), [`docs/SOLUTION_FIELDPROOF.md`](docs/SOLUTION_FIELDPROOF.md) |
+| Guide A → Z | [`docs/GUIDE_UTILISATION_A_Z.md`](docs/GUIDE_UTILISATION_A_Z.md) |
+
+Sur GitHub, ouvrez le dossier `frontend/public/` et `docs/` — le README seul n’affiche pas ces fichiers.
+
 ## Prérequis (Windows)
 
 - Python 3.12+

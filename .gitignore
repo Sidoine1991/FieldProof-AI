@@ -37,5 +37,7 @@ backend/tests/*.db
 .cursor/
 _ff_config.txt
 artifacts/
+# Autres MP4 exclus — le teaser didacticiel est versionné
 *.mp4
+!frontend/public/fieldproof_ai_didacticiel_teaser.mp4
 frontend/dev-dist/
