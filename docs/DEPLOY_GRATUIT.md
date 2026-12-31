@@ -47,7 +47,7 @@ Variables :
 | `DEMO_ADMIN_EMAIL` | `admin@demo.fieldproof.local` |
 | `DEMO_ADMIN_PASSWORD` | **autre** que `demo-admin-change-me` |
 | `DATABASE_URL` | URI Supabase ci-dessus |
-| `CORS_ORIGINS` | URL exacte du front |
+| `CORS_ORIGINS` | `http://localhost:5173` (+ URL front si hors `*.onrender.com`) |
 | `TRUSTED_HOSTS` | `.onrender.com` (sinon page « Invalid host header ») |
 | `STORAGE_ROOT` | `/app/storage` |
 
