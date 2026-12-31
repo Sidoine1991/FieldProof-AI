@@ -67,6 +67,11 @@ app = FastAPI(
 
 # Order: TrustedHost (outer) → CORS → security headers
 _hosts = [h.strip() for h in settings.trusted_hosts.split(",") if h.strip()]
+# Démo Render : sans TRUSTED_HOSTS correctement renseigné → "Invalid host header".
+if (settings.app_env or "").lower() == "demo":
+    for extra in (".onrender.com", "localhost", "127.0.0.1"):
+        if extra not in _hosts:
+            _hosts.append(extra)
 if _hosts:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_hosts)
 
