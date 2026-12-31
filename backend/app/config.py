@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     # Supabase Auth OTP (HTTPS — works on Render free when SMTP is blocked)
     supabase_url: str = ""
     supabase_service_role_key: str = ""
+    # Where Supabase magic-link / signup redirects land (must match Site URL allow-list)
+    frontend_public_url: str = "http://127.0.0.1:5173"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

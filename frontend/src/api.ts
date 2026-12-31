@@ -163,6 +163,14 @@ export async function verifyEmailApi(
   })) as { ok: boolean; message: string }
 }
 
+export async function confirmSupabaseApi(
+  accessToken: string,
+): Promise<{ ok: boolean; email: string; message: string }> {
+  return (await apiPost('/api/v1/auth/confirm-supabase', {
+    access_token: accessToken,
+  })) as { ok: boolean; email: string; message: string }
+}
+
 export async function resendCodeApi(
   email: string,
 ): Promise<RegisterResponse> {

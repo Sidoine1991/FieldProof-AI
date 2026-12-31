@@ -22,6 +22,7 @@ from app import db
 from app.config import settings
 from app.deps import AuthUser, get_current_user
 from app.mailer import (
+    confirm_supabase_access_token,
     send_verification_email,
     uses_supabase_otp,
     verify_supabase_otp,
@@ -138,6 +139,10 @@ class VerifyEmailIn(BaseModel):
         if not code.isdigit() or len(code) != 6:
             raise ValueError("code must be 6 digits")
         return code
+
+
+class ConfirmSupabaseIn(BaseModel):
+    access_token: str = Field(min_length=20, max_length=4000)
 
 
 class ResendCodeIn(BaseModel):
@@ -431,6 +436,45 @@ def verify_email(payload: VerifyEmailIn, request: Request) -> dict:
 
     _mark_email_verified(user["id"])
     return {"ok": True, "message": "Email vérifié. Vous pouvez vous connecter."}
+
+
+@router.post("/confirm-supabase")
+def confirm_supabase(payload: ConfirmSupabaseIn, request: Request) -> dict:
+    """Activate FieldProof user after Supabase signup magic-link redirect."""
+    client = request.client.host if request.client else "unknown"
+    if not check_login_rate_limit(f"csb:{client}"):
+        return rate_limit_response()  # type: ignore[return-value]
+
+    email = confirm_supabase_access_token(access_token=payload.access_token)
+    if not email:
+        raise HTTPException(
+            status_code=400,
+            detail="Lien de confirmation invalide ou expiré",
+        )
+    user = db.fetch_one(
+        "SELECT id, email_verified_at FROM users WHERE email = :e",
+        {"e": email},
+    )
+    if not user:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Compte FieldProof introuvable pour cet email. "
+                "Inscrivez-vous d'abord sur FieldProof AI."
+            ),
+        )
+    if user.get("email_verified_at"):
+        return {
+            "ok": True,
+            "email": email,
+            "message": "Email déjà vérifié. Vous pouvez vous connecter.",
+        }
+    _mark_email_verified(user["id"])
+    return {
+        "ok": True,
+        "email": email,
+        "message": "Email vérifié. Vous pouvez vous connecter.",
+    }
 
 
 @router.post("/resend-code", response_model=RegisterOut)

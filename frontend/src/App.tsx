@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import AdminApp from './admin/AdminApp'
 import {
+  confirmSupabaseApi,
   fetchList,
   loginApi,
   registerApi,
@@ -116,6 +117,43 @@ function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
   const [otp, setOtp] = useState('')
 
   const countries = useMemo(() => listCountries('fr'), [])
+
+  useEffect(() => {
+    const raw = window.location.hash.replace(/^#/, '')
+    if (!raw) return
+    const params = new URLSearchParams(raw)
+    const type = params.get('type')
+    const accessToken = params.get('access_token')
+    if (!accessToken) return
+    if (type !== 'signup' && type !== 'email' && type !== 'magiclink') return
+
+    let cancelled = false
+    ;(async () => {
+      setBusy(true)
+      setError('')
+      setInfo('Confirmation email en cours…')
+      try {
+        const res = await confirmSupabaseApi(accessToken)
+        if (cancelled) return
+        setEmail(res.email || '')
+        setPendingEmail(res.email || '')
+        setInfo(res.message)
+        setView('login')
+      } catch (err) {
+        if (!cancelled) setError((err as Error).message)
+      } finally {
+        window.history.replaceState(
+          null,
+          '',
+          `${window.location.pathname}${window.location.search}`,
+        )
+        if (!cancelled) setBusy(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   async function submitLogin(e: React.FormEvent) {
     e.preventDefault()

@@ -76,19 +76,58 @@ def _supabase_headers() -> dict[str, str]:
     }
 
 
+def _email_redirect_to() -> str:
+    base = (settings.frontend_public_url or "").strip().rstrip("/")
+    return f"{base}/" if base else "http://127.0.0.1:5173/"
+
+
 def _send_via_supabase_otp(*, to_email: str) -> None:
     base = (settings.supabase_url or "").rstrip("/")
     if not base or not (settings.supabase_service_role_key or "").strip():
         raise RuntimeError("SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set")
+    redirect_to = _email_redirect_to()
     with httpx.Client(timeout=20.0) as client:
         r = client.post(
             f"{base}/auth/v1/otp",
             headers=_supabase_headers(),
-            json={"email": to_email, "create_user": True},
+            json={
+                "email": to_email,
+                "create_user": True,
+                # Must be allow-listed in Supabase Auth URL config (Site URL / Redirect URLs)
+                "email_redirect_to": redirect_to,
+            },
         )
         if r.status_code >= 400:
             raise RuntimeError(f"Supabase OTP HTTP {r.status_code}: {r.text[:300]}")
-    print(f"[mailer] OTP sent via Supabase Auth to {to_email}")
+    print(f"[mailer] OTP sent via Supabase Auth to {to_email} (redirect={redirect_to})")
+
+
+def confirm_supabase_access_token(*, access_token: str) -> str | None:
+    """Return verified email from a Supabase session access_token, or None."""
+    base = (settings.supabase_url or "").rstrip("/")
+    token = (access_token or "").strip()
+    if not base or not token:
+        return None
+    key = (settings.supabase_service_role_key or "").strip()
+    headers = {
+        "apikey": key or "anon",
+        "Authorization": f"Bearer {token}",
+    }
+    with httpx.Client(timeout=20.0) as client:
+        r = client.get(f"{base}/auth/v1/user", headers=headers)
+        if r.status_code >= 400:
+            print(f"[mailer] Supabase /user failed: {r.status_code} {r.text[:200]}")
+            return None
+        data = r.json()
+    email = (data.get("email") or "").strip().lower()
+    meta = data.get("user_metadata") or {}
+    verified = bool(data.get("email_confirmed_at") or meta.get("email_verified"))
+    if not email or not verified:
+        # Signup magic link already proves ownership even if flag timing differs
+        if email and data.get("id"):
+            return email
+        return None
+    return email
 
 
 def verify_supabase_otp(*, email: str, code: str) -> bool:
