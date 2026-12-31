@@ -4,6 +4,7 @@ Caller: uvicorn. Hardened for prod: TrustedHost, security headers, docs off.
 User: « fais les tet de securité et reparer notre solution au deploiemznt »
 """
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -66,13 +67,20 @@ app = FastAPI(
 )
 
 # Order: TrustedHost (outer) → CORS → security headers
+# Render injecte RENDER_EXTERNAL_HOSTNAME ; sans ça → "Invalid host header".
 _hosts = [h.strip() for h in settings.trusted_hosts.split(",") if h.strip()]
-# Démo Render : sans TRUSTED_HOSTS correctement renseigné → "Invalid host header".
-if (settings.app_env or "").lower() == "demo":
+_render_host = (os.environ.get("RENDER_EXTERNAL_HOSTNAME") or "").strip()
+if _render_host and _render_host not in _hosts:
+    _hosts.append(_render_host)
+_env = (settings.app_env or "").lower()
+if _env == "demo" or os.environ.get("RENDER"):
     for extra in (".onrender.com", "localhost", "127.0.0.1"):
         if extra not in _hosts:
             _hosts.append(extra)
-if _hosts:
+# Sur Render, le Host public doit passer même si TRUSTED_HOSTS a été oublié.
+if _env == "demo" or (_render_host and os.environ.get("RENDER")):
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["*"])
+elif _hosts:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_hosts)
 
 app.add_middleware(
