@@ -83,13 +83,30 @@ if _env == "demo" or (_render_host and os.environ.get("RENDER")):
 elif _hosts:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_hosts)
 
-_cors_origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
-# Démo : Static Site Render + Vite local sans coller l’URL exacte à chaque fois.
-_cors_regex = (
-    r"https://.*\.onrender\.com"
-    if _env == "demo"
-    else None
-)
+def _parse_cors_origins(raw: str) -> list[str]:
+    out: list[str] = []
+    for part in raw.split(","):
+        o = part.strip()
+        if not o or "REMPLACER" in o.upper() or "*" in o:
+            continue
+        if o not in out:
+            out.append(o)
+    return out
+
+
+_cors_origins = _parse_cors_origins(settings.cors_origins)
+# Démo / Render : Vite local + tout Static Site *.onrender.com
+_demo_like = _env == "demo" or bool(os.environ.get("RENDER"))
+if _demo_like:
+    for o in (
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+    ):
+        if o not in _cors_origins:
+            _cors_origins.append(o)
+_cors_regex = r"https://.*\.onrender\.com" if _demo_like else None
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origins,
