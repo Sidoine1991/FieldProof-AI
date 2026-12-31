@@ -48,7 +48,7 @@ Variables :
 | `DEMO_ADMIN_PASSWORD` | **autre** que `demo-admin-change-me` |
 | `DATABASE_URL` | URI Supabase ci-dessus |
 | `CORS_ORIGINS` | URL exacte du front |
-| `TRUSTED_HOSTS` | `.onrender.com` |
+| `TRUSTED_HOSTS` | `.onrender.com` (sinon page « Invalid host header ») |
 | `STORAGE_ROOT` | `/app/storage` |
 
 Au 1er boot : admin démo + jeu IFRIZ.
