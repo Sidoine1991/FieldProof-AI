@@ -230,13 +230,10 @@ def send_verification_email(*, to_email: str, code: str, full_name: str) -> None
         except Exception as exc:  # noqa: BLE001
             errors.append(f"resend: {exc}")
 
-    # Prefer Supabase HTTPS before SMTP (Render blocks SMTP; Gmail app pass often fails)
+    # Supabase HTTPS — no SMTP fallback (Render blocks 587/465; fallback only burns time)
     if uses_supabase_otp():
-        try:
-            _send_via_supabase_otp(to_email=to_email)
-            return
-        except Exception as exc:  # noqa: BLE001
-            errors.append(f"supabase: {exc}")
+        _send_via_supabase_otp(to_email=to_email)
+        return
 
     if settings.email_user and settings.email_pass:
         try:

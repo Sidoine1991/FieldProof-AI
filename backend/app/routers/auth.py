@@ -31,13 +31,35 @@ from app.security import create_access_token, hash_password, verify_password
 
 
 def _send_otp_safe(*, to_email: str, code: str, full_name: str) -> None:
-    """Background SMTP — never block the HTTP response on Gmail latency."""
+    """Background send — never block the HTTP response on provider latency."""
     try:
         send_verification_email(
             to_email=to_email, code=code, full_name=full_name
         )
     except Exception as exc:  # noqa: BLE001
         print(f"WARNING: OTP email failed for {to_email}: {exc}")
+
+
+def _queue_or_send_otp(
+    background_tasks: BackgroundTasks,
+    *,
+    to_email: str,
+    code: str,
+    full_name: str,
+) -> None:
+    """Supabase OTP is HTTPS/fast — send sync so rate-limit errors surface in logs early.
+
+    SMTP stays in background to avoid register timeouts.
+    """
+    if uses_supabase_otp():
+        _send_otp_safe(to_email=to_email, code=code, full_name=full_name)
+        return
+    background_tasks.add_task(
+        _send_otp_safe,
+        to_email=to_email,
+        code=code,
+        full_name=full_name,
+    )
 
 router = APIRouter(tags=["auth"])
 
@@ -268,8 +290,8 @@ def register(
         # Re-issue OTP for pending signup
         full_name = f"{payload.first_name} {payload.last_name}".strip()
         code = "000000" if uses_supabase_otp() else _issue_otp(existing["id"])
-        background_tasks.add_task(
-            _send_otp_safe,
+        _queue_or_send_otp(
+            background_tasks,
             to_email=payload.email,
             code=code,
             full_name=full_name,
@@ -333,8 +355,8 @@ def register(
         },
     )
     code = "000000" if uses_supabase_otp() else _issue_otp(uid)
-    background_tasks.add_task(
-        _send_otp_safe,
+    _queue_or_send_otp(
+        background_tasks,
         to_email=payload.email,
         code=code,
         full_name=full_name,
