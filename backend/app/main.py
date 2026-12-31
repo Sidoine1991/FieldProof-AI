@@ -38,6 +38,14 @@ async def lifespan(_app: FastAPI):
     init_db()
     if settings.bootstrap_demo_admin:
         ensure_demo_admin()
+    if settings.seed_demo_on_boot and (settings.app_env or "").lower() in (
+        "demo",
+        "dev",
+    ):
+        # Sandbox recruteurs : jeu IFRIZ une fois (idempotent via seed).
+        from app.seed_demo import seed
+
+        seed()
     yield
 
 

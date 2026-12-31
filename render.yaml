@@ -1,0 +1,30 @@
+# Lu par Render Blueprint. Effet : Web Service Docker free pour l’API.
+# Pas de secrets en clair (sync:false / generateValue).
+# User: « je ne veux pas depenser d'argen… recruteur… tester toutes les fonctionnalités »
+services:
+  - type: web
+    name: fieldproof-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: demo
+      - key: BOOTSTRAP_DEMO_ADMIN
+        value: "true"
+      - key: SEED_DEMO_ON_BOOT
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEMO_ADMIN_EMAIL
+        value: admin@demo.fieldproof.local
+      - key: DEMO_ADMIN_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: TRUSTED_HOSTS
+        value: ".onrender.com"
+      - key: STORAGE_ROOT
+        value: /app/storage

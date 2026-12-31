@@ -9,6 +9,13 @@ budget et rapports.
 - **Données** : jeu de démonstration (pas de données réelles d’ONG)
 - **Compte démo :** `admin@demo.fieldproof.local` / `demo-admin-change-me`
 
+## Démo publique gratuite (recruteurs)
+
+Sans carte bancaire : **Render (API)** + **Supabase (Postgres)** + front static.  
+Guide pas à pas : [docs/DEPLOY_GRATUIT.md](docs/DEPLOY_GRATUIT.md).
+
+Les liens `127.0.0.1` ci-dessous sont **uniquement pour le développement local**.
+
 ## Où trouver le contenu « produit »
 
 | Contenu | Emplacement |
@@ -84,6 +91,7 @@ Voir [docs/SECURITY_HARDENING.md](docs/SECURITY_HARDENING.md).
 - [**Décisions stratégiques 1.0**](docs/DECISIONS_STRATEGIQUES_1.0.md)
 - [**Vision 1.0** — pilotage intégré organisations](docs/VISION_FIELDPROOF_1.0.md)
 - [**Audit écarts** 0.2 → 1.0](docs/AUDIT_ECARTS_0.2_vers_1.0.md)
+- [**Démo gratuite (Render + Supabase)**](docs/DEPLOY_GRATUIT.md)
 - [**Sécurité & déploiement**](docs/SECURITY_HARDENING.md)
 - [ADR](docs/adr/README.md)
 - [Modèle de données 1.0](docs/MODELE_DONNEES_1.0.md)

@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     )
     app_name: str = "FieldProof AI API"
     app_version: str = "0.9.0"
-    app_env: str = "dev"  # dev | test | prod
+    app_env: str = "dev"  # dev | test | demo | prod
     jwt_secret: str = DEFAULT_JWT_SECRET
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 720
@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     demo_admin_email: str = "admin@demo.fieldproof.local"
     demo_admin_password: str = DEFAULT_DEMO_PASSWORD
     bootstrap_demo_admin: bool = True
+    seed_demo_on_boot: bool = False  # demo public : peupler IFRIZ au 1er démarrage
     storage_root: str = "./storage"
     login_rate_limit_per_min: int = 20
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -49,7 +50,11 @@ def reload_settings() -> Settings:
 
 
 def assert_secure_runtime() -> None:
-    """Refuse known defaults outside explicit dev/test."""
+    """Refuse known defaults outside explicit dev/test.
+
+    `demo` = sandbox public gratuit (recruteurs) : bootstrap admin autorisé,
+    mais JWT et mot de passe ne doivent pas rester les valeurs par défaut.
+    """
     env = (settings.app_env or "dev").lower()
     if env in ("dev", "test"):
         return
@@ -59,8 +64,8 @@ def assert_secure_runtime() -> None:
         )
     if settings.demo_admin_password == DEFAULT_DEMO_PASSWORD:
         raise RuntimeError("DEMO_ADMIN_PASSWORD must be changed outside dev/test")
-    if settings.bootstrap_demo_admin:
-        raise RuntimeError("BOOTSTRAP_DEMO_ADMIN must be false outside dev/test")
+    if env == "prod" and settings.bootstrap_demo_admin:
+        raise RuntimeError("BOOTSTRAP_DEMO_ADMIN must be false in prod")
     if "*" in settings.cors_origins:
         raise RuntimeError("CORS_ORIGINS must not use wildcard in production")
     if settings.jwt_expire_minutes > 1440:
