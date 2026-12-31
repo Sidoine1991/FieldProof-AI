@@ -89,6 +89,33 @@ def ensure_demo_admin() -> None:
     )
 
 
+def sync_demo_admin_password_if_needed() -> None:
+    """Boot-only: align demo admin hash with DEMO_ADMIN_PASSWORD when verify fails.
+
+    Sandbox (`app_env=demo`) only. Not called from the login path.
+    """
+    if (settings.app_env or "").lower() != "demo" or not settings.bootstrap_demo_admin:
+        return
+    existing = db.fetch_one(
+        "SELECT id, password_hash FROM users WHERE email = :e",
+        {"e": settings.demo_admin_email},
+    )
+    if not existing:
+        return
+    try:
+        if verify_password(settings.demo_admin_password, existing["password_hash"]):
+            return
+    except Exception:  # noqa: BLE001 — broken hash/backend still needs reset
+        pass
+    db.execute(
+        "UPDATE users SET password_hash = :ph WHERE id = :id",
+        {
+            "ph": hash_password(settings.demo_admin_password),
+            "id": existing["id"],
+        },
+    )
+
+
 @router.post("/login", response_model=LoginOut)
 def login(payload: LoginIn, request: Request) -> LoginOut:
     # Rate-limit brute force (OWASP) — in-memory OK for single-worker deploy.

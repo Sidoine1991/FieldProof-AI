@@ -29,7 +29,7 @@ from app.routers import (
     reports,
     sync,
 )
-from app.routers.auth import ensure_demo_admin
+from app.routers.auth import ensure_demo_admin, sync_demo_admin_password_if_needed
 
 _is_prod = (settings.app_env or "").lower() == "prod"
 
@@ -48,6 +48,7 @@ def _run_boot_jobs() -> None:
     if settings.bootstrap_demo_admin:
         try:
             ensure_demo_admin()
+            sync_demo_admin_password_if_needed()
         except Exception as exc:  # noqa: BLE001
             print(f"WARNING: ensure_demo_admin failed: {exc}")
 

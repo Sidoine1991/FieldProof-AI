@@ -55,7 +55,8 @@ function BrandMark() {
 
 function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
   const [email, setEmail] = useState('admin@demo.fieldproof.local')
-  const [password, setPassword] = useState('demo-admin-change-me')
+  // Must match Render DEMO_ADMIN_PASSWORD (not the forbidden default).
+  const [password, setPassword] = useState('RecruteurDemo2026!')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -100,7 +101,7 @@ function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
         </p>
         <p className="muted">
           Compte démo : <code>admin@demo.fieldproof.local</code> /{' '}
-          <code>demo-admin-change-me</code>
+          <code>RecruteurDemo2026!</code>
         </p>
         <form onSubmit={submit}>
           <label>
