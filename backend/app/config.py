@@ -34,13 +34,20 @@ class Settings(BaseSettings):
     seed_demo_on_boot: bool = False  # demo public : peupler IFRIZ au 1er démarrage
     storage_root: str = "./storage"
     login_rate_limit_per_min: int = 20
-    # SMTP (Gmail App Password) — never commit real values
+    # Email transports (Render blocks outbound SMTP → prefer webhook/Resend)
     email_user: str = ""
     email_pass: str = ""
     smtp_host: str = "smtp.gmail.com"
     smtp_port: int = 587
     email_from_name: str = "FieldProof AI"
     email_otp_ttl_minutes: int = 15
+    email_webhook_url: str = ""  # Google Apps Script / HTTPS relay
+    email_webhook_secret: str = ""
+    resend_api_key: str = ""
+    resend_from: str = "FieldProof AI <onboarding@resend.dev>"
+    # Supabase Auth OTP (HTTPS — works on Render free when SMTP is blocked)
+    supabase_url: str = ""
+    supabase_service_role_key: str = ""
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
@@ -82,10 +89,20 @@ def assert_secure_runtime() -> None:
         raise RuntimeError("DEMO_ADMIN_PASSWORD must be changed outside dev/test")
     if env == "prod" and settings.bootstrap_demo_admin:
         raise RuntimeError("BOOTSTRAP_DEMO_ADMIN must be false in prod")
+    has_smtp = bool(settings.email_user and settings.email_pass)
+    has_webhook = bool((settings.email_webhook_url or "").strip())
+    has_resend = bool((settings.resend_api_key or "").strip())
+    has_supabase = bool(
+        (settings.supabase_url or "").strip()
+        and (settings.supabase_service_role_key or "").strip()
+    )
     if env not in ("dev", "test") and not (
-        settings.email_user and settings.email_pass
+        has_smtp or has_webhook or has_resend or has_supabase
     ):
-        raise RuntimeError("EMAIL_USER and EMAIL_PASS required outside dev/test")
+        raise RuntimeError(
+            "Email transport required outside dev/test "
+            "(SUPABASE_*, EMAIL_WEBHOOK_URL, RESEND_API_KEY, or EMAIL_USER/PASS)"
+        )
     if "*" in settings.cors_origins:
         raise RuntimeError("CORS_ORIGINS must not use wildcard in production")
     if settings.jwt_expire_minutes > 1440:

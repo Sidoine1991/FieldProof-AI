@@ -30,10 +30,22 @@ services:
         value: ".onrender.com"
       - key: STORAGE_ROOT
         value: /app/storage
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
       - key: EMAIL_USER
         sync: false
       - key: EMAIL_PASS
         sync: false
+      - key: EMAIL_WEBHOOK_URL
+        sync: false
+      - key: EMAIL_WEBHOOK_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM
+        value: FieldProof AI <onboarding@resend.dev>
       - key: SMTP_HOST
         value: smtp.gmail.com
       - key: SMTP_PORT

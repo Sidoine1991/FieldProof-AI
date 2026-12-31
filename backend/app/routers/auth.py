@@ -21,7 +21,11 @@ from pydantic import BaseModel, Field, field_validator
 from app import db
 from app.config import settings
 from app.deps import AuthUser, get_current_user
-from app.mailer import send_verification_email
+from app.mailer import (
+    send_verification_email,
+    uses_supabase_otp,
+    verify_supabase_otp,
+)
 from app.middleware_security import check_login_rate_limit, rate_limit_response
 from app.security import create_access_token, hash_password, verify_password
 
@@ -262,8 +266,8 @@ def register(
         )
     if existing and not existing.get("email_verified_at"):
         # Re-issue OTP for pending signup
-        code = _issue_otp(existing["id"])
         full_name = f"{payload.first_name} {payload.last_name}".strip()
+        code = "000000" if uses_supabase_otp() else _issue_otp(existing["id"])
         background_tasks.add_task(
             _send_otp_safe,
             to_email=payload.email,
@@ -328,7 +332,7 @@ def register(
             "roles": json.dumps(["org_admin"]),
         },
     )
-    code = _issue_otp(uid)
+    code = "000000" if uses_supabase_otp() else _issue_otp(uid)
     background_tasks.add_task(
         _send_otp_safe,
         to_email=payload.email,
@@ -338,6 +342,25 @@ def register(
     return RegisterOut(
         email=payload.email,
         message="Inscription enregistrée. Vérifiez votre email pour le code.",
+    )
+
+
+def _mark_email_verified(user_id: str) -> None:
+    db.execute(
+        """
+        UPDATE email_verification_codes
+        SET consumed_at = CURRENT_TIMESTAMP
+        WHERE user_id = :uid AND consumed_at IS NULL
+        """,
+        {"uid": user_id},
+    )
+    db.execute(
+        """
+        UPDATE users
+        SET email_verified_at = CURRENT_TIMESTAMP, is_active = 1
+        WHERE id = :id
+        """,
+        {"id": user_id},
     )
 
 
@@ -355,6 +378,12 @@ def verify_email(payload: VerifyEmailIn, request: Request) -> dict:
         raise HTTPException(status_code=400, detail="Code invalide ou expiré")
     if user.get("email_verified_at"):
         return {"ok": True, "message": "Email déjà vérifié. Vous pouvez vous connecter."}
+
+    if uses_supabase_otp():
+        if not verify_supabase_otp(email=payload.email, code=payload.code):
+            raise HTTPException(status_code=400, detail="Code invalide ou expiré")
+        _mark_email_verified(user["id"])
+        return {"ok": True, "message": "Email vérifié. Vous pouvez vous connecter."}
 
     row = db.fetch_one(
         """
@@ -378,18 +407,7 @@ def verify_email(payload: VerifyEmailIn, request: Request) -> dict:
     if row["code_hash"] != _otp_hash(payload.code):
         raise HTTPException(status_code=400, detail="Code invalide ou expiré")
 
-    db.execute(
-        "UPDATE email_verification_codes SET consumed_at = CURRENT_TIMESTAMP WHERE id = :id",
-        {"id": row["id"]},
-    )
-    db.execute(
-        """
-        UPDATE users
-        SET email_verified_at = CURRENT_TIMESTAMP, is_active = 1
-        WHERE id = :id
-        """,
-        {"id": user["id"]},
-    )
+    _mark_email_verified(user["id"])
     return {"ok": True, "message": "Email vérifié. Vous pouvez vous connecter."}
 
 
@@ -397,7 +415,6 @@ def verify_email(payload: VerifyEmailIn, request: Request) -> dict:
 def resend_code(
     payload: ResendCodeIn,
     request: Request,
-    background_tasks: BackgroundTasks,
 ) -> RegisterOut:
     client = request.client.host if request.client else "unknown"
     if not check_login_rate_limit(f"resend:{client}:{payload.email}"):
@@ -412,13 +429,23 @@ def resend_code(
     if not user or user.get("email_verified_at"):
         return RegisterOut(email=payload.email, message=msg)
 
-    code = _issue_otp(user["id"])
-    background_tasks.add_task(
-        _send_otp_safe,
-        to_email=payload.email,
-        code=code,
-        full_name=user["full_name"] or payload.email,
-    )
+    code = "000000" if uses_supabase_otp() else _issue_otp(user["id"])
+    # Sync send so delivery failures surface (Render often blocks SMTP)
+    try:
+        send_verification_email(
+            to_email=payload.email,
+            code=code,
+            full_name=user["full_name"] or payload.email,
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(f"WARNING: OTP resend failed for {payload.email}: {exc}")
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Envoi email indisponible pour le moment. "
+                "Réessayez dans une minute ou contactez le support."
+            ),
+        ) from exc
     return RegisterOut(email=payload.email, message=msg)
 
 
