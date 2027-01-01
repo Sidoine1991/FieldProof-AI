@@ -260,7 +260,7 @@ def list_ai_providers(
         "server_fallback_provider": server[0] if server else None,
         "note": (
             "BYOK utilisateur prioritaire. Sans clé perso : fallback démo "
-            "Gemini → Groq → FreeLLM (variables Render). "
+            "Groq → Gemini → FreeLLM (variables Render). "
             "Jamais renvoyée en clair ; FieldProof ne revend pas l’accès."
         ),
     }
