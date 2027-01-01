@@ -82,13 +82,17 @@ export async function apiPost(
   body: unknown,
   timeoutMs = FETCH_TIMEOUT_MS,
 ): Promise<unknown> {
+  // Assistants / AI enrich can wait on LLM + DB; allow a longer budget.
+  const isAi =
+    path.includes('/ai/assistants/') || path.includes('/ai-enrich')
+  const budget = isAi ? Math.max(timeoutMs, 60_000) : timeoutMs
   const response = await apiFetch(
     path,
     {
       method: 'POST',
       body: JSON.stringify(body),
     },
-    timeoutMs,
+    budget,
   )
   if (!response.ok) {
     raiseApiError(response.status, await response.text())

@@ -214,6 +214,7 @@ def run_reporting_assistant(
     query: str | None,
     project_id: str | None,
     convention_id: str | None = None,
+    user_id: str | None = None,
 ) -> dict:
     # P1 Reporting Agent — brouillon + citations ; données selon convention/projet.
     from app.services import report_ai
@@ -259,11 +260,10 @@ def run_reporting_assistant(
     ev_sql += " ORDER BY e.captured_at DESC LIMIT 40"
     evs = db.fetch_all(ev_sql, ev_params)
 
-    ind_params: dict = {
-        "org": org_id,
-        "period": period_label,
-        "period_like": f"{period_label}%" if period_label else "%",
-    }
+    # Caller: routers/intelligence.py run_assistant → run_reporting_assistant.
+    # Avoid `:period IS NULL` — Postgres AmbiguousParameter on typed binds ($1).
+    # User: « Impossible de joindre l’API » (500 SQL on reporting_assistant/run).
+    ind_params: dict = {"org": org_id}
     ind_sql = """
         SELECT i.id, i.code, i.name, i.unit, i.baseline_value,
                t.target_value, v.actual_value, v.period_label
@@ -271,17 +271,23 @@ def run_reporting_assistant(
         JOIN results_frameworks f ON f.id = i.framework_id
         LEFT JOIN indicator_targets t ON t.indicator_id = i.id AND t.period_label = '2026'
         LEFT JOIN indicator_values v ON v.indicator_id = i.id
-          AND (:period IS NULL OR v.period_label = :period OR v.period_label LIKE :period_like)
-        WHERE f.organization_id = :org
     """
+    if period_label:
+        ind_sql += (
+            " AND (v.period_label = :period OR v.period_label LIKE :period_like"
+            " OR v.id IS NULL)"
+        )
+        ind_params["period"] = period_label
+        ind_params["period_like"] = f"{period_label}%"
+    ind_sql += " WHERE f.organization_id = :org"
     conv = scope.get("convention")
     if conv:
         ind_sql += " AND (f.convention_id = :cid OR f.convention_id IS NULL)"
-        ind_params["cid"] = conv["id"]
+        ind_params["cid"] = str(conv["id"])
     if project_id or (scope.get("project") and scope["project"].get("id")):
         pid = project_id or scope["project"]["id"]
         ind_sql += " AND (f.project_id = :fproj OR f.project_id IS NULL)"
-        ind_params["fproj"] = pid
+        ind_params["fproj"] = str(pid)
     ind_sql += " ORDER BY i.code LIMIT 40"
     inds = db.fetch_all(ind_sql, ind_params)
     # Normalize indicator rows for snapshot (id + target/actual keys)
@@ -302,6 +308,13 @@ def run_reporting_assistant(
     citations = report_ai.build_citations(
         activities=acts, evidences=evs, indicator_snapshot=snapshot
     )
+    from app.services import user_llm_keys
+
+    llm_cands = (
+        user_llm_keys.list_llm_candidates(user_id)
+        if user_id
+        else user_llm_keys.list_server_fallback_candidates()
+    )
     draft = report_ai.enrich_report_payload(
         activities=acts,
         evidences=evs,
@@ -314,6 +327,7 @@ def run_reporting_assistant(
             "report_type": "quarterly",
             "period_label": period_label or "N/A",
         },
+        llm_candidates=llm_cands,
     )
     answer = (
         f"Périmètre : {scope_txt}. Brouillon rapport {period_label or ''} — "
