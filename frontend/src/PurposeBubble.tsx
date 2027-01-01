@@ -343,6 +343,29 @@ export function PurposeContent({
         FieldProof AI — du terrain à la preuve, de la preuve à la décision.
       </p>
 
+      <h3>Démo publique &amp; contact du concepteur</h3>
+      <p className="muted">
+        Plateforme en démonstration ouverte pour évaluation et retours
+        partenaires. Conception &amp; architecture :{' '}
+        <strong>YEBADOKPO Sidoine Kolaole</strong> (Bohicon, Bénin) ·{' '}
+        <a href="mailto:syebadokpo@gmail.com">syebadokpo@gmail.com</a> ·{' '}
+        <a
+          href="https://www.linkedin.com/in/sidoineko"
+          target="_blank"
+          rel="noreferrer"
+        >
+          LinkedIn
+        </a>{' '}
+        ·{' '}
+        <a
+          href="https://github.com/Sidoine1991/FieldProof-AI"
+          target="_blank"
+          rel="noreferrer"
+        >
+          GitHub
+        </a>
+      </p>
+
       <PurposeCtas onGoCollect={onGoCollect} onGoAdmin={onGoAdmin} />
     </div>
   )

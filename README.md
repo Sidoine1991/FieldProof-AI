@@ -83,6 +83,7 @@ Voir [docs/SECURITY_HARDENING.md](docs/SECURITY_HARDENING.md).
 
 ## Documentation
 
+- [**Document technique & architectural (Partenaires & Bailleurs)**](docs/DOCUMENT_TECHNIQUE_ARCHITECTURE.md) — contexte, justification (OCDE, IATI, PNUD, OWASP), architecture et contacts
 - [**Guide d’utilisation A → Z** (Terrain + Admin + script démo)](docs/GUIDE_UTILISATION_A_Z.md)
 - [**Didacticiel interactif**](http://127.0.0.1:5173/didacticiel.html) (teaser MP4 + chapitres voix) · prompt Minimax : [docs/PROMPT_VIDEO_DIDACTICIEL_MINIMAX.md](docs/PROMPT_VIDEO_DIDACTICIEL_MINIMAX.md)
 - [**Document de solution** (démarche, livrés, reste)](docs/SOLUTION_FIELDPROOF.md)
@@ -99,6 +100,13 @@ Voir [docs/SECURITY_HARDENING.md](docs/SECURITY_HARDENING.md).
 - [Cahier des charges](docs/CAHIER_DES_CHARGES.md)
 - [Architecture M&E 0.2](docs/ARCHITECTURE.md)
 - [Vision M&E (historique)](docs/VISION_APP_COMPLETE_ME.md)
+
+## Contact du concepteur
+
+- **Concepteur :** **YEBADOKPO Sidoine Kolaole** (MEAL Officer · Expert IA, Data Science & DevOps)
+- **Email :** `syebadokpo@gmail.com`
+- **LinkedIn :** https://www.linkedin.com/in/sidoineko
+- **GitHub / Portfolio :** https://github.com/Sidoine1991
 
 ## Hors production
 
