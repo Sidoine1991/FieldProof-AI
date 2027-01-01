@@ -176,23 +176,22 @@ def list_llm_candidates(user_id: str) -> list[tuple[str, str]]:
 
 
 def list_server_fallback_candidates() -> list[tuple[str, str]]:
-    """Demo order: Gemini → Groq → FreeLLM (env on Render / local)."""
+    """Demo order: Groq → Gemini → FreeLLM (env on Render / local).
+
+    Groq first: Gemini prepaid credits are often depleted on free AI Studio.
+    """
     from app.config import settings
 
     out: list[tuple[str, str]] = []
-    gemini = (settings.gemini_api_key or "").strip()
-    if gemini:
-        out.append(("gemini", gemini))
     groq = (settings.groq_api_key or "").strip()
     if groq:
         out.append(("groq", groq))
+    gemini = (settings.gemini_api_key or "").strip()
+    if gemini:
+        out.append(("gemini", gemini))
     freellm = (settings.freellm_api_key or "").strip()
     base = (settings.freellm_base_url or "").strip()
-    # Skip unreachable localhost FreeLLM on hosted runtimes (e.g. Render).
-    if freellm and base and not _is_loopback_url(base):
-        out.append(("freellm", freellm))
-    elif freellm and base and _is_loopback_url(base):
-        # Local/dev only.
+    if freellm and base:
         out.append(("freellm", freellm))
     return out
 

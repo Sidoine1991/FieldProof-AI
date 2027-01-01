@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     # Demo/server LLM fallbacks (BYOK user keys still win). Never commit real values.
     gemini_api_key: str = ""
     groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-20b"
     freellm_api_key: str = ""
     freellm_base_url: str = "http://127.0.0.1:31415/v1"
     freellm_model: str = "auto"

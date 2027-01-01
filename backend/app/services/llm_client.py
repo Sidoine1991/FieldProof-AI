@@ -18,7 +18,8 @@ Provider = Literal["groq", "anthropic", "gemini", "freellm"]
 PROVIDERS: dict[str, dict[str, str]] = {
     "groq": {
         "label": "Groq",
-        "default_model": "llama-3.3-70b-versatile",
+        # Free/dev tier: llama-3.3-70b-versatile often 404; gpt-oss-20b is current.
+        "default_model": "openai/gpt-oss-20b",
         "hint": "OpenAI-compatible — clé console.groq.com",
     },
     "anthropic": {
@@ -71,10 +72,13 @@ def chat(
     meta = PROVIDERS[prov]
     use_model = model or meta["default_model"]
     if prov == "groq":
+        from app.config import settings
+
+        groq_model = model or (settings.groq_model or "").strip() or use_model
         return _chat_openai_compat(
             "https://api.groq.com/openai/v1/chat/completions",
             key,
-            use_model,
+            groq_model,
             messages,
             max_tokens,
             provider_label="groq",
