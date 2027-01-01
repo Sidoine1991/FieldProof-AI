@@ -425,6 +425,14 @@ function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
         FieldProof relie les activités de terrain, les preuves et le suivi
         du projet. Créez un compte ou connectez-vous avec vos identifiants.
       </p>
+      <p className="muted" style={{ fontSize: '0.9rem' }}>
+        Démo Paix du Monde (données multi-pays) :{' '}
+        <code>admin.pmsf@demo.fieldproof.local</code> /{' '}
+        <code>demo-pmsf-change-me</code>
+        <br />
+        Démo IFRIZ (autre org) :{' '}
+        <code>admin@demo.fieldproof.local</code>
+      </p>
       <form onSubmit={submitLogin}>
         <label>
           Email

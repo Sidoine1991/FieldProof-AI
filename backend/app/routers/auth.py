@@ -563,8 +563,11 @@ def login(payload: LoginIn, request: Request) -> LoginOut:
 
     memberships = db.fetch_all(
         """
-        SELECT organization_id, roles_json FROM memberships
-        WHERE user_id = :uid AND is_active = 1
+        SELECT m.organization_id, m.roles_json, o.code AS org_code
+        FROM memberships m
+        LEFT JOIN organizations o ON o.id = m.organization_id
+        WHERE m.user_id = :uid AND m.is_active = 1
+        ORDER BY CASE WHEN o.code = 'PMSF-DEMO' THEN 0 ELSE 1 END, o.code
         """,
         {"uid": user["id"]},
     )
@@ -582,6 +585,7 @@ def login(payload: LoginIn, request: Request) -> LoginOut:
                 status_code=403, detail="Not a member of that org"
             )
     else:
+        # Prefer PMSF demo org when the user belongs to several (recruteur pack).
         chosen = memberships[0]
 
     roles = json.loads(chosen["roles_json"] or "[]")

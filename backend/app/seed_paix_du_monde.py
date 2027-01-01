@@ -182,16 +182,50 @@ def _ensure_users() -> None:
     ]:
         if fetch_one("SELECT id FROM users WHERE id = :id", {"id": uid}):
             continue
-        if fetch_one("SELECT id FROM users WHERE email = :e", {"e": email}):
-            continue
-        execute(
+        existing = fetch_one("SELECT id FROM users WHERE email = :e", {"e": email})
+        if existing:
+            uid = existing["id"]
+        else:
+            execute(
+                """
+                INSERT INTO users (
+                    id, email, full_name, password_hash, is_active, email_verified_at
+                ) VALUES (:id, :email, :name, :ph, 1, CURRENT_TIMESTAMP)
+                """,
+                {"id": uid, "email": email, "name": name, "ph": pwd},
+            )
+        if not fetch_one(
             """
-            INSERT INTO users (
-                id, email, full_name, password_hash, is_active, email_verified_at
-            ) VALUES (:id, :email, :name, :ph, 1, CURRENT_TIMESTAMP)
+            SELECT id FROM memberships
+            WHERE user_id = :uid AND organization_id = :org
             """,
-            {"id": uid, "email": email, "name": name, "ph": pwd},
-        )
+            {"uid": uid, "org": ORG_ID},
+        ):
+            execute(
+                """
+                INSERT INTO memberships (id, user_id, organization_id, roles_json, is_active)
+                VALUES (:id, :uid, :org, :roles, 1)
+                """,
+                {
+                    "id": str(uuid4()),
+                    "uid": uid,
+                    "org": ORG_ID,
+                    "roles": json.dumps(roles),
+                },
+            )
+
+    # Also attach classic demo admin to PMSF so Chrome sessions see the pack.
+    demo = fetch_one(
+        "SELECT id FROM users WHERE email = :e",
+        {"e": "admin@demo.fieldproof.local"},
+    )
+    if demo and not fetch_one(
+        """
+        SELECT id FROM memberships
+        WHERE user_id = :uid AND organization_id = :org
+        """,
+        {"uid": demo["id"], "org": ORG_ID},
+    ):
         execute(
             """
             INSERT INTO memberships (id, user_id, organization_id, roles_json, is_active)
@@ -199,9 +233,11 @@ def _ensure_users() -> None:
             """,
             {
                 "id": str(uuid4()),
-                "uid": uid,
+                "uid": demo["id"],
                 "org": ORG_ID,
-                "roles": json.dumps(roles),
+                "roles": json.dumps(
+                    ["org_admin", "se_coord", "finance", "director"]
+                ),
             },
         )
 
