@@ -278,7 +278,10 @@ def validate_ai_provider(
     try:
         result = llm_client.validate_key(provider, payload.api_key)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        detail = str(exc)
+        # Billing / credits: keep 402 semantics visible for the UI.
+        code = 402 if "402" in detail or "crédits" in detail.lower() else 400
+        raise HTTPException(status_code=code, detail=detail) from exc
     saved = user_llm_keys.upsert_validated_key(
         user.user_id, provider, payload.api_key
     )

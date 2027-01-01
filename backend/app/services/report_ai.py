@@ -169,31 +169,34 @@ def _try_llm_summary(
     *,
     provider: str | None = None,
     api_key: str | None = None,
-) -> str | None:
-    """BYOK LLM summary; returns None on missing key or provider error."""
-    if not provider or not api_key:
-        return None
-    try:
-        from app.services import llm_client
+    candidates: list[tuple[str, str]] | None = None,
+) -> tuple[str | None, str | None]:
+    """Return (summary, provider_used). None summary → heuristic."""
+    from app.services import llm_client
 
-        return llm_client.chat(
-            provider,
-            api_key,
-            [
-                {
-                    "role": "system",
-                    "content": (
-                        "Tu rédiges un résumé M&E concis en français pour un "
-                        "rapport ONG. Ne valide aucune preuve. N'invente pas de "
-                        "chiffres. Max 120 mots. Agrégats seulement, pas de PII."
-                    ),
-                },
-                {"role": "user", "content": prompt[:4000]},
-            ],
-            max_tokens=220,
-        )
+    msgs = [
+        {
+            "role": "system",
+            "content": (
+                "Tu rédiges un résumé M&E concis en français pour un "
+                "rapport ONG. Ne valide aucune preuve. N'invente pas de "
+                "chiffres. Max 120 mots. Agrégats seulement, pas de PII."
+            ),
+        },
+        {"role": "user", "content": prompt[:4000]},
+    ]
+    chain: list[tuple[str, str]] = []
+    if candidates:
+        chain.extend(candidates)
+    elif provider and api_key:
+        chain.append((provider, api_key))
+    if not chain:
+        return None, None
+    try:
+        used, text = llm_client.chat_with_fallback(chain, msgs, max_tokens=220)
+        return text, used
     except Exception:
-        return None
+        return None, None
 
 
 def build_chart_specs(
@@ -306,6 +309,7 @@ def enrich_report_payload(
     report_meta: dict[str, Any],
     llm_provider: str | None = None,
     llm_api_key: str | None = None,
+    llm_candidates: list[tuple[str, str]] | None = None,
     indicator_series: list[dict[str, Any]] | None = None,
     finance: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -386,8 +390,11 @@ def enrich_report_payload(
         f"Citations={len(citations)}\n"
         f"{sections[1]['body'][:1500]}"
     )
-    llm = _try_llm_summary(
-        prompt, provider=llm_provider, api_key=llm_api_key
+    llm, used_provider = _try_llm_summary(
+        prompt,
+        provider=llm_provider,
+        api_key=llm_api_key,
+        candidates=llm_candidates,
     )
     ai_mode = "llm" if llm else "heuristic"
     ai_summary = llm or _heuristic_summary(
@@ -402,7 +409,7 @@ def enrich_report_payload(
     return {
         "version": 3,
         "ai_mode": ai_mode,
-        "ai_provider": llm_provider if llm else None,
+        "ai_provider": used_provider if llm else None,
         "ai_tags": ai_tags,
         "ai_summary": ai_summary,
         "groups": {

@@ -253,8 +253,44 @@ def _chat_gemini(
         raise ValueError("Réponse Gemini inattendue") from exc
 
 
+def chat_with_fallback(
+    candidates: list[tuple[str, str]],
+    messages: list[dict[str, str]],
+    *,
+    max_tokens: int = 220,
+) -> tuple[str, str]:
+    """Try providers in order; skip billing/auth failures and continue.
+
+    Returns (provider, text). Raises ValueError if all candidates fail.
+    """
+    errors: list[str] = []
+    for provider, api_key in candidates:
+        if not provider:
+            continue
+        try:
+            text = chat(
+                provider,
+                api_key,
+                messages,
+                max_tokens=max_tokens,
+            )
+            if text and text.strip():
+                return provider, text.strip()
+            errors.append(f"{provider}: réponse vide")
+        except ValueError as exc:
+            errors.append(str(exc))
+            continue
+    detail = " | ".join(errors[:4]) if errors else "aucun provider"
+    raise ValueError(f"Tous les providers LLM ont échoué ({detail})")
+
+
 def _provider_error(provider: str, status: int, body: str) -> str:
     snippet = (body or "").replace("\n", " ")[:180]
+    if status == 402 or "prepayment credits are depleted" in (body or "").lower():
+        return (
+            f"Crédits {provider} épuisés (402). "
+            "Rechargez AI Studio ou utilisez Groq / une clé BYOK."
+        )
     if status in (401, 403):
         return f"Clé {provider} refusée ({status}). Vérifiez la clé."
     if status == 429:

@@ -134,7 +134,15 @@ def revoke_key(user_id: str, provider: str) -> bool:
 
 
 def load_active_key(user_id: str) -> tuple[str, str] | None:
-    """Return (provider, api_key): user BYOK first, else server demo fallback."""
+    """Return first (provider, api_key): user BYOK first, else server demo."""
+    cands = list_llm_candidates(user_id)
+    return cands[0] if cands else None
+
+
+def list_llm_candidates(user_id: str) -> list[tuple[str, str]]:
+    """Ordered candidates for cascade: BYOK keys, then server Gemini→Groq→FreeLLM."""
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
     rows = db.fetch_all(
         """
         SELECT provider, ciphertext, validated_at
@@ -146,33 +154,54 @@ def load_active_key(user_id: str) -> tuple[str, str] | None:
     )
     if rows:
         by_prov = {str(r["provider"]): r for r in rows}
-        chosen = None
+        ordered: list[dict] = []
         for pref in _PROVIDER_PREF:
             if pref in by_prov:
-                chosen = by_prov[pref]
-                break
-        if chosen is None:
-            chosen = rows[0]
-        try:
-            plain = secret_box.decrypt_secret(str(chosen["ciphertext"]))
-            return str(chosen["provider"]), plain
-        except ValueError:
-            pass
-    return load_server_fallback_key()
+                ordered.append(by_prov.pop(pref))
+        ordered.extend(by_prov.values())
+        for chosen in ordered:
+            try:
+                plain = secret_box.decrypt_secret(str(chosen["ciphertext"]))
+            except ValueError:
+                continue
+            prov = str(chosen["provider"])
+            if prov not in seen:
+                out.append((prov, plain))
+                seen.add(prov)
+    for prov, key in list_server_fallback_candidates():
+        if prov not in seen:
+            out.append((prov, key))
+            seen.add(prov)
+    return out
 
 
-def load_server_fallback_key() -> tuple[str, str] | None:
+def list_server_fallback_candidates() -> list[tuple[str, str]]:
     """Demo order: Gemini → Groq → FreeLLM (env on Render / local)."""
     from app.config import settings
 
+    out: list[tuple[str, str]] = []
     gemini = (settings.gemini_api_key or "").strip()
     if gemini:
-        return "gemini", gemini
+        out.append(("gemini", gemini))
     groq = (settings.groq_api_key or "").strip()
     if groq:
-        return "groq", groq
+        out.append(("groq", groq))
     freellm = (settings.freellm_api_key or "").strip()
     base = (settings.freellm_base_url or "").strip()
-    if freellm and base:
-        return "freellm", freellm
-    return None
+    # Skip unreachable localhost FreeLLM on hosted runtimes (e.g. Render).
+    if freellm and base and not _is_loopback_url(base):
+        out.append(("freellm", freellm))
+    elif freellm and base and _is_loopback_url(base):
+        # Local/dev only.
+        out.append(("freellm", freellm))
+    return out
+
+
+def load_server_fallback_key() -> tuple[str, str] | None:
+    cands = list_server_fallback_candidates()
+    return cands[0] if cands else None
+
+
+def _is_loopback_url(url: str) -> bool:
+    u = (url or "").lower()
+    return "127.0.0.1" in u or "localhost" in u

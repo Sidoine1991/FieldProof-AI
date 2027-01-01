@@ -763,7 +763,7 @@ def generate_report(
     indicator_rows = _indicator_rows_for_org(org)
     indicator_series = _indicator_series_for_org(org)
     finance = _finance_snapshot_for_org(org)
-    llm_creds = user_llm_keys.load_active_key(user.user_id)
+    llm_candidates = user_llm_keys.list_llm_candidates(user.user_id)
     title = payload.title or (
         f"Rapport {payload.report_type} {payload.period_label}"
     )
@@ -783,8 +783,7 @@ def generate_report(
             evidences=evidences,
             indicator_rows=indicator_rows,
             report_meta=meta,
-            llm_provider=llm_creds[0] if llm_creds else None,
-            llm_api_key=llm_creds[1] if llm_creds else None,
+            llm_candidates=llm_candidates,
             indicator_series=indicator_series,
             finance=finance,
         )
@@ -859,7 +858,7 @@ def ai_enrich_report(
     indicator_rows = _indicator_rows_for_org(org)
     indicator_series = _indicator_series_for_org(org)
     finance = _finance_snapshot_for_org(org)
-    llm_creds = user_llm_keys.load_active_key(user.user_id)
+    llm_candidates = user_llm_keys.list_llm_candidates(user.user_id)
     body = report_ai.enrich_report_payload(
         activities=activities,
         evidences=evidences,
@@ -871,8 +870,7 @@ def ai_enrich_report(
             "report_type": report.get("report_type"),
             "period_label": report.get("period_label"),
         },
-        llm_provider=llm_creds[0] if llm_creds else None,
-        llm_api_key=llm_creds[1] if llm_creds else None,
+        llm_candidates=llm_candidates,
         indicator_series=indicator_series,
         finance=finance,
     )
