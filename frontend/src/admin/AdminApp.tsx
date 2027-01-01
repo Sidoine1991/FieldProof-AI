@@ -2122,14 +2122,33 @@ function IntelligencePage({ organizationId }: { organizationId: string }) {
             <small>
               {String(result.assistant_label)} · confiance{' '}
               {String(result.confidence)} · mode {String(result.mode)}
+              {result.ai_provider
+                ? ` · provider ${String(result.ai_provider)}`
+                : ''}
             </small>
+            {String(result.mode) === 'llm' ? (
+              <p className="message">
+                Enrichissement LLM confirmé
+                {result.ai_provider
+                  ? ` via ${String(result.ai_provider)}`
+                  : ''}
+                . Les chiffres restent issus de la base ; le narratif est
+                proposé par le modèle.
+              </p>
+            ) : (
+              <p className="message warn">
+                Mode heuristique : pas d&apos;appel LLM réussi (clé absente ou
+                provider en échec). Synthèse calculée localement à partir des
+                agrégats.
+              </p>
+            )}
             {(conventionId || projectId) && (
               <p className="scope-line">
                 Filtre :{conventionId ? ' convention sélectionnée' : ''}
                 {projectId ? ' · projet affecté' : ''}
               </p>
             )}
-            <p>{String(result.answer)}</p>
+            <p style={{ whiteSpace: 'pre-wrap' }}>{String(result.answer)}</p>
             <small>
               Sources :{' '}
               {Array.isArray(result.sources)

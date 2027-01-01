@@ -159,6 +159,9 @@ def _pack(
     limits: list[str],
     confidence: float,
     metrics: dict[str, Any],
+    *,
+    mode: str = "heuristic",
+    ai_provider: str | None = None,
 ) -> dict[str, Any]:
     return {
         "assistant_key": assistant_key,
@@ -170,7 +173,8 @@ def _pack(
         "confidence": round(min(max(confidence, 0.0), 0.95), 2),
         "disclaimer": DISCLAIMER,
         "metrics_snapshot": metrics,
-        "mode": "heuristic",
+        "mode": mode,
+        "ai_provider": ai_provider,
     }
 
 
