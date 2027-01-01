@@ -293,16 +293,163 @@ def _upsert_indicator_series() -> int:
     return n
 
 
+def _upsert_finance_execution() -> dict[str, float]:
+    """Align engagé/payé with mid-year activity progress (EUR)."""
+    lines = fetch_all(
+        """
+        SELECT bl.id, bl.code, bl.amount_planned, bl.currency
+        FROM budget_lines bl
+        JOIN budget_versions bv ON bv.id = bl.budget_version_id AND bv.is_current = 1
+        JOIN budgets b ON b.id = bv.budget_id
+        WHERE b.organization_id = :org
+        ORDER BY bl.sort_order
+        """,
+        {"org": ORG_ID},
+    )
+    # Mid-year demo: most completed activities → ~62% engagé, ~48% payé.
+    commit_ratio = 0.62
+    paid_ratio = 0.48
+    total_c = 0.0
+    total_p = 0.0
+    for line in lines:
+        line_id = str(line["id"])
+        planned = float(line.get("amount_planned") or 0)
+        if planned <= 0:
+            continue
+        currency = str(line.get("currency") or "EUR")
+        committed = round(planned * commit_ratio, 2)
+        paid = round(planned * paid_ratio, 2)
+        total_c += committed
+        total_p += paid
+        commit_id = _stable_uuid(f"commit:{line['code']}")
+        expense_id = _stable_uuid(f"exp:{line['code']}")
+        payment_id = _stable_uuid(f"pay:{line['code']}")
+        if fetch_one("SELECT id FROM commitments WHERE id = :id", {"id": commit_id}):
+            execute(
+                """
+                UPDATE commitments SET amount=:amount, currency=:cur, status='open',
+                  title=:title, notes=:notes
+                WHERE id=:id
+                """,
+                {
+                    "id": commit_id,
+                    "amount": committed,
+                    "cur": currency,
+                    "title": f"Engagement execution {line['code']}",
+                    "notes": "Demo PMSF — progres activites realisees 2026",
+                },
+            )
+        else:
+            execute(
+                """
+                INSERT INTO commitments (
+                    id, organization_id, budget_line_id, title, amount, currency,
+                    committed_at, status, notes
+                ) VALUES (
+                    :id, :org, :line, :title, :amount, :cur, '2026-03-15', 'open', :notes
+                )
+                """,
+                {
+                    "id": commit_id,
+                    "org": ORG_ID,
+                    "line": line_id,
+                    "title": f"Engagement execution {line['code']}",
+                    "amount": committed,
+                    "cur": currency,
+                    "notes": "Demo PMSF — progres activites realisees 2026",
+                },
+            )
+        if fetch_one("SELECT id FROM expenses WHERE id = :id", {"id": expense_id}):
+            execute(
+                """
+                UPDATE expenses SET amount=:amount, currency=:cur, status='recorded',
+                  title=:title, notes=:notes, commitment_id=:comm
+                WHERE id=:id
+                """,
+                {
+                    "id": expense_id,
+                    "amount": paid,
+                    "cur": currency,
+                    "title": f"Depenses terrain {line['code']}",
+                    "notes": "Factures / per diem / ateliers (agrege demo)",
+                    "comm": commit_id,
+                },
+            )
+        else:
+            execute(
+                """
+                INSERT INTO expenses (
+                    id, organization_id, budget_line_id, commitment_id, activity_id,
+                    title, amount, currency, expense_date, status, notes
+                ) VALUES (
+                    :id, :org, :line, :comm, NULL, :title, :amount, :cur,
+                    '2026-06-30', 'recorded', :notes
+                )
+                """,
+                {
+                    "id": expense_id,
+                    "org": ORG_ID,
+                    "line": line_id,
+                    "comm": commit_id,
+                    "title": f"Depenses terrain {line['code']}",
+                    "amount": paid,
+                    "cur": currency,
+                    "notes": "Factures / per diem / ateliers (agrege demo)",
+                },
+            )
+        if fetch_one("SELECT id FROM payments WHERE id = :id", {"id": payment_id}):
+            execute(
+                """
+                UPDATE payments SET amount=:amount, currency=:cur, status='paid',
+                  notes=:notes, expense_id=:exp, commitment_id=:comm
+                WHERE id=:id
+                """,
+                {
+                    "id": payment_id,
+                    "amount": paid,
+                    "cur": currency,
+                    "notes": "Paiements effectues au 30/06/2026 (demo)",
+                    "exp": expense_id,
+                    "comm": commit_id,
+                },
+            )
+        else:
+            execute(
+                """
+                INSERT INTO payments (
+                    id, organization_id, expense_id, commitment_id, amount, currency,
+                    paid_at, status, notes
+                ) VALUES (
+                    :id, :org, :exp, :comm, :amount, :cur, '2026-07-05', 'paid', :notes
+                )
+                """,
+                {
+                    "id": payment_id,
+                    "org": ORG_ID,
+                    "exp": expense_id,
+                    "comm": commit_id,
+                    "amount": paid,
+                    "cur": currency,
+                    "notes": "Paiements effectues au 30/06/2026 (demo)",
+                },
+            )
+    return {"committed": total_c, "paid": total_p}
+
+
 def refresh_pack() -> None:
-    """Idempotent: preuves + fichiers storage + series indicateurs + users."""
+    """Idempotent: preuves + series + finance execution + users."""
     init_db()
     if not fetch_one("SELECT id FROM organizations WHERE id = :id", {"id": ORG_ID}):
         print("PMSF org absente — lancez seed() d'abord.")
         return
     ev_n = _upsert_evidences()
     ind_n = _upsert_indicator_series()
+    fin = _upsert_finance_execution()
     _ensure_users()
-    print(f"Refresh PMSF OK — {ev_n} preuves (storage), {ind_n} valeurs indicateurs.")
+    print(
+        f"Refresh PMSF OK — {ev_n} preuves, {ind_n} valeurs indicateurs, "
+        f"finance engagé={fin['committed']:.0f} payé={fin['paid']:.0f} EUR."
+    )
 
 
 def _stable_uuid(key: str) -> str:
@@ -677,10 +824,12 @@ def seed() -> None:
 
     ev_n = _upsert_evidences()
     ind_n = _upsert_indicator_series()
+    fin = _upsert_finance_execution()
     _ensure_users()
     print(
         "Seed PMSF OK — org PMSF-DEMO, convention CONV-PMSF-2026-01, "
-        f"{len(activities)} activites, {ev_n} preuves, {ind_n} valeurs indicateurs."
+        f"{len(activities)} activites, {ev_n} preuves, {ind_n} valeurs indicateurs, "
+        f"engagé={fin['committed']:.0f} payé={fin['paid']:.0f} EUR."
     )
     print(
         "Comptes: admin.pmsf@demo.fieldproof.local / "

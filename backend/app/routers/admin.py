@@ -174,14 +174,19 @@ def admin_dashboard(user: Annotated[AuthUser, Depends(require_admin)]) -> dict:
           COALESCE((
             SELECT SUM(p.amount) FROM payments p
             WHERE p.organization_id = :org AND p.status = 'paid'
-          ), 0) AS paid
+          ), 0) AS paid,
+          COALESCE((
+            SELECT b3.currency FROM budgets b3
+            WHERE b3.organization_id = :org
+            ORDER BY b3.year DESC LIMIT 1
+          ), 'EUR') AS currency
         FROM budget_lines bl
         JOIN budget_versions bv ON bv.id = bl.budget_version_id AND bv.is_current = 1
         JOIN budgets b ON b.id = bv.budget_id
         WHERE b.organization_id = :org
         """,
         params,
-    ) or {"planned": 0, "committed": 0, "paid": 0}
+    ) or {"planned": 0, "committed": 0, "paid": 0, "currency": "EUR"}
 
     # Postgres rejects COALESCE(timestamp, '') — use dialect-safe month bucket.
     month_expr = (
@@ -247,6 +252,7 @@ def admin_dashboard(user: Annotated[AuthUser, Depends(require_admin)]) -> dict:
                 "planned": float(finance.get("planned") or 0),
                 "committed": float(finance.get("committed") or 0),
                 "paid": float(finance.get("paid") or 0),
+                "currency": str(finance.get("currency") or "EUR"),
             },
         },
         "scope": {

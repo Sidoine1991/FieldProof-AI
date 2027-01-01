@@ -61,7 +61,12 @@ type Dashboard = {
       rag?: string
     }[]
     activities_by_month?: { month: string; count: number }[]
-    finance: { planned: number; committed: number; paid: number }
+    finance: {
+      planned: number
+      committed: number
+      paid: number
+      currency?: string
+    }
   }
   scope?: {
     convention?: { code?: string; title?: string } | null
@@ -170,6 +175,7 @@ function DashboardPage() {
   const byMonth = charts?.activities_by_month ?? []
   const monthMax = Math.max(1, ...byMonth.map((m) => m.count))
   const finance = charts?.finance
+  const financeCurrency = finance?.currency || 'EUR'
   const financeMax = Math.max(
     1,
     finance?.planned ?? 0,
@@ -329,7 +335,7 @@ function DashboardPage() {
                         {Number(value).toLocaleString('fr-FR', {
                           maximumFractionDigits: 0,
                         })}{' '}
-                        XOF
+                        {financeCurrency}
                       </b>
                     </div>
                     <div className="bar-track">
@@ -2116,11 +2122,11 @@ function FinancePage({ organizationId }: { organizationId: string }) {
           <div className="kpi-grid">
             <div className="kpi">
               <b>{fmt(Number(overview.budget_planned))}</b>
-              <small>Prévu (XOF)</small>
+              <small>Prévu ({String(overview.currency || 'EUR')})</small>
             </div>
             <div className="kpi">
               <b>{fmt(Number(overview.payments_paid))}</b>
-              <small>Payé (XOF)</small>
+              <small>Payé ({String(overview.currency || 'EUR')})</small>
             </div>
             <div className="kpi">
               <b>
