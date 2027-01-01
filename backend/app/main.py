@@ -24,6 +24,7 @@ from app.routers import (
     frameworks,
     health,
     intelligence,
+    org_documents,
     orgintel,
     ptba,
     reports,
@@ -161,4 +162,5 @@ app.include_router(intelligence.router, prefix="/api/v1")
 app.include_router(orgintel.router, prefix="/api/v1")
 app.include_router(sync.router, prefix="/api/v1")
 app.include_router(reports.router, prefix="/api/v1")
+app.include_router(org_documents.router, prefix="/api/v1")
 app.include_router(admin.router, prefix="/api/v1/admin")

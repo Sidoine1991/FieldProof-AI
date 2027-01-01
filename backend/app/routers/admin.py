@@ -8,6 +8,7 @@ projects, ptbas, frameworks. User: logo/dashboard/import orientation.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
@@ -309,6 +310,25 @@ def list_admin_evidences(
     return {"items": items, "count": len(items)}
 
 
+def _pack_evidence_path(file_name: str | None) -> Path | None:
+    """Fallback for PMSF demo files shipped in the image under docs/."""
+    if not file_name:
+        return None
+    name = Path(str(file_name)).name
+    here = Path(__file__).resolve()
+    for root in (
+        here.parents[3] / "docs" / "demo_paix_du_monde" / "10_preuves",
+        here.parents[2] / "docs" / "demo_paix_du_monde" / "10_preuves",
+    ):
+        candidate = (root / name).resolve()
+        try:
+            if candidate.is_file() and str(candidate).startswith(str(root.resolve())):
+                return candidate
+        except OSError:
+            continue
+    return None
+
+
 @router.get("/evidences/{evidence_id}/file")
 def get_evidence_file(
     evidence_id: str,
@@ -324,9 +344,13 @@ def get_evidence_file(
     if not row or row.get("organization_id") != user.organization_id:
         raise HTTPException(status_code=404, detail="Evidence not found")
     key = row.get("storage_key")
-    if not key or not object_storage.exists(str(key)):
+    path = None
+    if key and object_storage.exists(str(key)):
+        path = object_storage.resolve_path(str(key))
+    else:
+        path = _pack_evidence_path(row.get("file_name"))
+    if path is None:
         raise HTTPException(status_code=404, detail="Fichier preuve introuvable")
-    path = object_storage.resolve_path(str(key))
     return FileResponse(
         path,
         media_type=str(row.get("mime_type") or "application/octet-stream"),

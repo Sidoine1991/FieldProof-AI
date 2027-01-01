@@ -1,10 +1,29 @@
 evidence_id,activity_id,country_code,file_name,mime_type,captured_at,review_status,notes
+EV-ML-00,ACT-ML-2026-01,ML,ml_diagnostic_bamako.jpg,image/jpeg,2026-01-14T11:00:00,validated,diagnostic Bamako
 EV-ML-01,ACT-ML-2026-02,ML,ml_formation_mediateurs_lot1.jpg,image/jpeg,2026-02-11T10:20:00,validated,salle formation Segou
 EV-ML-02,ACT-ML-2026-03,ML,ml_espace_dialogue_segou.jpg,image/jpeg,2026-02-25T15:05:00,validated,espace dialogue
 EV-ML-03,ACT-ML-2026-04,ML,ml_pv_mediation_q1.md,text/markdown,2026-03-12T17:40:00,validated,PV resume
+EV-ML-04,ACT-ML-2026-05,ML,ml_atelier_jeunesse_mopti.jpg,image/jpeg,2026-04-16T14:10:00,validated,atelier jeunesse Mopti
+EV-ML-05,ACT-ML-2026-06,ML,ml_mediation_q2_mopti.jpg,image/jpeg,2026-05-20T16:00:00,validated,mediation Q2
+EV-ML-06,ACT-ML-2026-07,ML,ml_suivi_accords_segou.jpg,image/jpeg,2026-06-10T15:30:00,submitted,suivi accords
+EV-ML-07,ACT-ML-2026-08,ML,ml_formation_lot2_bamako.jpg,image/jpeg,2026-07-15T10:45:00,validated,formation lot 2
+EV-BF-00,ACT-BF-2026-01,BF,bf_diagnostic_ouaga.jpg,image/jpeg,2026-01-16T10:00:00,validated,diagnostic Ouagadougou
 EV-BF-01,ACT-BF-2026-02,BF,bf_formation_animateurs_lot1.jpg,image/jpeg,2026-02-12T11:10:00,validated,formation Koudougou
+EV-BF-03,ACT-BF-2026-03,BF,bf_espace_dialogue_koudougou.jpg,image/jpeg,2026-03-05T15:20:00,validated,espace dialogue
+EV-BF-04,ACT-BF-2026-04,BF,bf_mediation_q1.jpg,image/jpeg,2026-03-18T16:40:00,validated,mediation Q1
 EV-BF-02,ACT-BF-2026-05,BF,bf_atelier_jeunesse.jpg,image/jpeg,2026-04-22T14:30:00,submitted,atelier Bobo
+EV-BF-05,ACT-BF-2026-06,BF,bf_mediation_q2.jpg,image/jpeg,2026-05-27T15:50:00,validated,mediation Q2
+EV-BF-06,ACT-BF-2026-07,BF,bf_comites_locaux.jpg,image/jpeg,2026-07-08T11:20:00,validated,comites locaux
+EV-NE-00,ACT-NE-2026-01,NE,ne_diagnostic_niamey.jpg,image/jpeg,2026-01-20T09:30:00,validated,diagnostic Niamey
 EV-NE-01,ACT-NE-2026-02,NE,ne_formation_mediateurs_lot1.jpg,image/jpeg,2026-02-18T09:45:00,validated,formation Dosso
+EV-NE-03,ACT-NE-2026-03,NE,ne_espace_dialogue_dosso.jpg,image/jpeg,2026-03-04T14:15:00,validated,espace dialogue
+EV-NE-04,ACT-NE-2026-04,NE,ne_mediation_q1.jpg,image/jpeg,2026-03-19T16:10:00,validated,mediation Q1
 EV-NE-02,ACT-NE-2026-05,NE,ne_dialogue_intercommunautaire.jpg,image/jpeg,2026-04-29T16:00:00,needs_fix,cadrage a completer
+EV-NE-05,ACT-NE-2026-06,NE,ne_mediation_q2.jpg,image/jpeg,2026-06-11T15:00:00,validated,mediation Q2
+EV-NE-06,ACT-NE-2026-07,NE,ne_formation_lot2.jpg,image/jpeg,2026-07-22T10:30:00,validated,formation lot 2
+EV-TD-01,ACT-TD-2026-01,TD,td_diagnostic_ndjamena.jpg,image/jpeg,2026-02-05T11:00:00,validated,diagnostic partenaires
 EV-LY-01,ACT-LY-2026-01,LY,ly_mediation_urbaine.jpg,image/jpeg,2026-03-11T13:20:00,validated,atelier Tripoli
+EV-AF-01,ACT-AF-2026-01,AF,af_formation_mediateurs.jpg,image/jpeg,2026-04-08T10:00:00,validated,formation adaptee
+EV-NG-01,ACT-NG-2026-01,NG,ng_dialogue_abuja.jpg,image/jpeg,2026-05-14T14:00:00,validated,dialogue Etat pilote
 EV-SN-01,ACT-SN-2026-01,SN,sn_coordination_regionale.jpg,image/jpeg,2026-06-03T10:00:00,validated,reunion Dakar
+EV-CI-01,ACT-CI-2026-01,CI,ci_atelier_prevention.jpg,image/jpeg,2026-07-09T11:30:00,validated,atelier prevention

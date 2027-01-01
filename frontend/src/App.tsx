@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import AdminApp from './admin/AdminApp'
 import {
+  apiGet,
+  apiGetBlob,
   confirmSupabaseApi,
   fetchList,
   loginApi,
@@ -39,6 +41,7 @@ type ModuleId =
   | 'indicators'
   | 'ptba'
   | 'reports'
+  | 'documents'
 
 /** Ordre = séquence découverte (cadre → terrain → capitalisation). */
 const MODULES: { id: ModuleId; label: string }[] = [
@@ -49,6 +52,7 @@ const MODULES: { id: ModuleId; label: string }[] = [
   { id: 'framework', label: 'Cadre logique' },
   { id: 'ptba', label: 'PTBA' },
   { id: 'indicators', label: 'Indicateurs' },
+  { id: 'documents', label: 'Documents' },
   { id: 'reports', label: 'Rapports' },
 ]
 
@@ -466,6 +470,206 @@ function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
       {error && <p className="error">{error}</p>}
       {info && <p className="muted">{info}</p>}
     </AuthShell>
+  )
+}
+
+function IndicatorsEvolutionPage() {
+  const [rows, setRows] = useState<
+    {
+      code: string
+      name: string
+      unit: string
+      target: number | null
+      t1: number | null
+      t2: number | null
+      t3: number | null
+      t4: number | null
+    }[]
+  >([])
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    setError('')
+    void (async () => {
+      try {
+        const [inds, vals, targets] = await Promise.all([
+          fetchList('/api/v1/indicators'),
+          apiGet('/api/v1/indicator-values') as Promise<ListResponse>,
+          apiGet('/api/v1/indicator-targets').catch(() => ({
+            items: [],
+          })) as Promise<{ items: Record<string, unknown>[] }>,
+        ])
+        if (cancelled) return
+        const values = (vals.items ?? []) as Record<string, unknown>[]
+        const tgs = (targets.items ?? []) as Record<string, unknown>[]
+        const byIndPeriod = new Map<string, number>()
+        for (const v of values) {
+          const key = `${String(v.indicator_id)}::${String(v.period_label)}`
+          byIndPeriod.set(key, Number(v.actual_value))
+        }
+        const targetByInd = new Map<string, number>()
+        for (const t of tgs) {
+          if (String(t.period_label) === '2026') {
+            targetByInd.set(String(t.indicator_id), Number(t.target_value))
+          }
+        }
+        setRows(
+          inds.items.map((ind) => {
+            const id = String(ind.id)
+            const pick = (period: string) => {
+              const n = byIndPeriod.get(`${id}::${period}`)
+              return n === undefined || Number.isNaN(n) ? null : n
+            }
+            return {
+              code: String(ind.code ?? ''),
+              name: String(ind.name ?? ''),
+              unit: String(ind.unit ?? ''),
+              target: targetByInd.get(id) ?? null,
+              t1: pick('2026-T1'),
+              t2: pick('2026-T2'),
+              t3: pick('2026-T3'),
+              t4: pick('2026-T4'),
+            }
+          }),
+        )
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : String(err))
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const fmt = (n: number | null) => (n === null ? '—' : String(n))
+
+  return (
+    <section className="panel">
+      <small>MODULE M&E</small>
+      <h2>Indicateurs — évolution 2026</h2>
+      <p className="muted">
+        Valeurs cumulatives trimestrielles (T1–T4) face à la cible annuelle.
+      </p>
+      {error && <p className="error">{error}</p>}
+      {!error && rows.length === 0 && <p className="muted">Chargement…</p>}
+      {rows.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Nom</th>
+                <th>Unité</th>
+                <th>Cible 2026</th>
+                <th>T1</th>
+                <th>T2</th>
+                <th>T3</th>
+                <th>T4</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.code}>
+                  <td>{r.code}</td>
+                  <td>{r.name}</td>
+                  <td>{r.unit || '—'}</td>
+                  <td>{fmt(r.target)}</td>
+                  <td>{fmt(r.t1)}</td>
+                  <td>{fmt(r.t2)}</td>
+                  <td>{fmt(r.t3)}</td>
+                  <td>{fmt(r.t4)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <small className="muted">{rows.length} indicateur(s)</small>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function DocumentsPage() {
+  const [items, setItems] = useState<
+    {
+      slug: string
+      title: string
+      file_name: string
+      download_path: string
+    }[]
+  >([])
+  const [error, setError] = useState('')
+  const [busySlug, setBusySlug] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    void apiGet('/api/v1/org-documents')
+      .then((res) => {
+        if (cancelled) return
+        const data = res as { items?: typeof items }
+        setItems(data.items ?? [])
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setError(err.message)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  async function download(slug: string, fileName: string, path: string) {
+    setBusySlug(slug)
+    setError('')
+    try {
+      const blob = await apiGetBlob(path)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusySlug('')
+    }
+  }
+
+  return (
+    <section className="panel">
+      <small>MODULE M&E</small>
+      <h2>Documents à télécharger</h2>
+      <p className="muted">
+        Document de projet, PTBA 2026, convention, cadre logique et modèles —
+        pack Paix du Monde (fiction démo).
+      </p>
+      {error && <p className="error">{error}</p>}
+      {!error && items.length === 0 && (
+        <p className="muted">Aucun document pour cette organisation.</p>
+      )}
+      {items.length > 0 && (
+        <ul className="doc-list">
+          {items.map((doc) => (
+            <li key={doc.slug}>
+              <div>
+                <strong>{doc.title}</strong>
+                <div className="muted">{doc.file_name}</div>
+              </div>
+              <button
+                type="button"
+                disabled={busySlug === doc.slug}
+                onClick={() =>
+                  void download(doc.slug, doc.file_name, doc.download_path)
+                }
+              >
+                {busySlug === doc.slug ? 'Téléchargement…' : 'Télécharger'}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 
@@ -1057,19 +1261,8 @@ export default function App() {
               ]}
             />
           )}
-          {module === 'indicators' && (
-            <ModuleList
-              title="Indicateurs"
-              subtitle="Baseline, cibles et valeurs suivies."
-              path="/api/v1/indicators"
-              columns={[
-                { key: 'code', label: 'Code' },
-                { key: 'name', label: 'Nom' },
-                { key: 'unit', label: 'Unité' },
-                { key: 'indicator_type', label: 'Type' },
-              ]}
-            />
-          )}
+          {module === 'indicators' && <IndicatorsEvolutionPage />}
+          {module === 'documents' && <DocumentsPage />}
           {module === 'ptba' && (
             <ModuleList
               title="PTBA annuel"

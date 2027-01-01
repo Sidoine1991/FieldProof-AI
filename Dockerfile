@@ -19,6 +19,8 @@ RUN pip install --no-cache-dir -r /app/requirements.txt
 
 COPY backend/app /app/app
 COPY backend/fixtures /app/fixtures
+# Served by org_documents + seed preuves pack (Render image).
+COPY docs/demo_paix_du_monde /app/docs/demo_paix_du_monde
 
 RUN mkdir -p /app/storage /app/data \
     && useradd --create-home --uid 10001 appuser \

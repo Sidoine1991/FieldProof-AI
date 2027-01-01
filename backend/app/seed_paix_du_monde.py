@@ -14,8 +14,12 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
-from app.db import execute, fetch_one, init_db
+import base64
+import sys
+
+from app.db import execute, fetch_all, fetch_one, init_db
 from app.security import hash_password
+from app.services import storage as object_storage
 
 # IDs distincts de seed_demo (IFRIZ) pour coexistence
 ORG_ID = "10000000-0000-4000-8000-000000000001"
@@ -30,7 +34,30 @@ ADMIN_USER_ID = "10000000-0000-4000-8000-000000000070"
 FIELD_USER_ID = "10000000-0000-4000-8000-000000000071"
 PRIMARY_PTBA_ID = "10000000-0000-4000-8000-0000000000a1"
 
-PACK_DIR = Path(__file__).resolve().parents[2] / "docs" / "demo_paix_du_monde"
+
+def pack_dir() -> Path:
+    here = Path(__file__).resolve()
+    for candidate in (
+        here.parents[2] / "docs" / "demo_paix_du_monde",
+        here.parents[1] / "docs" / "demo_paix_du_monde",
+    ):
+        if candidate.is_dir():
+            return candidate
+    raise FileNotFoundError("Pack docs/demo_paix_du_monde introuvable")
+
+
+PACK_DIR = pack_dir()
+
+# Cumulative series toward 2026 targets (see 04_cadre_logique_indicateurs.md).
+INDICATOR_SERIES: dict[str, dict[str, float]] = {
+    "IND-DIA-01": {"2026-T1": 70, "2026-T2": 150, "2026-T3": 230, "2026-T4": 290},
+    "IND-MED-01": {"2026-T1": 40, "2026-T2": 85, "2026-T3": 130, "2026-T4": 165},
+    "IND-ACC-01": {"2026-T1": 12, "2026-T2": 28, "2026-T3": 44, "2026-T4": 58},
+    "IND-FOR-01": {"2026-T1": 95, "2026-T2": 210, "2026-T3": 340, "2026-T4": 450},
+    "IND-PAR-01": {"2026-T1": 14, "2026-T2": 30, "2026-T3": 46, "2026-T4": 60},
+    "IND-PRV-01": {"2026-T1": 180, "2026-T2": 420, "2026-T3": 680, "2026-T4": 880},
+    "IND-RAP-01": {"2026-T1": 1, "2026-T2": 2, "2026-T3": 3, "2026-T4": 3},
+}
 
 INDICATORS = [
     ("IND-DIA-01", "Espaces de dialogue tenus", "nombre", 0, 320, "R1.1"),
@@ -127,11 +154,155 @@ PTBA_NODES = [
 
 
 def _read_csv(name: str) -> list[dict[str, str]]:
-    path = PACK_DIR / name
+    path = pack_dir() / name
     if not path.exists():
         raise FileNotFoundError(f"Pack manquant: {path}")
     with path.open(encoding="utf-8", newline="") as fh:
         return list(csv.DictReader(fh))
+
+
+def _store_evidence_file(evidence_id: str, file_name: str) -> tuple[str, int, str]:
+    src = pack_dir() / "10_preuves" / file_name
+    if not src.is_file():
+        raise FileNotFoundError(f"Preuve pack absente: {src}")
+    raw = src.read_bytes()
+    saved = object_storage.save_base64(
+        organization_id=ORG_ID,
+        evidence_id=evidence_id,
+        content_base64=base64.b64encode(raw).decode("ascii"),
+    )
+    return saved["storage_key"], int(saved["size_bytes"]), str(saved["content_sha256"])
+
+
+def _upsert_evidences() -> int:
+    activities = {
+        r["activity_id"]: _stable_uuid(f"act:{r['activity_id']}")
+        for r in _read_csv("09_jeu_donnees_activites.csv")
+    }
+    n = 0
+    for row in _read_csv("10_preuves/inventaire_preuves.csv"):
+        act = activities.get(row["activity_id"])
+        if not act:
+            continue
+        eid = _stable_uuid(f"ev:{row['evidence_id']}")
+        storage_key, size_bytes, digest = _store_evidence_file(eid, row["file_name"])
+        existing = fetch_one("SELECT id FROM evidences WHERE id = :id", {"id": eid})
+        if existing:
+            execute(
+                """
+                UPDATE evidences SET
+                  file_name=:fname, mime_type=:mime, size_bytes=:size,
+                  content_sha256=:hash, storage_key=:storage,
+                  review_status=:status, captured_at=:cap
+                WHERE id=:id
+                """,
+                {
+                    "id": eid,
+                    "fname": row["file_name"],
+                    "mime": row.get("mime_type") or "image/jpeg",
+                    "size": size_bytes,
+                    "hash": digest,
+                    "storage": storage_key,
+                    "status": row.get("review_status") or "submitted",
+                    "cap": row["captured_at"],
+                },
+            )
+        else:
+            execute(
+                """
+                INSERT INTO evidences (
+                    id, activity_id, organization_id, operation_id, file_name,
+                    mime_type, size_bytes, content_sha256, captured_at,
+                    client_created_at, device_id, latitude, longitude,
+                    review_status, storage_key
+                ) VALUES (
+                    :id, :act, :org, :op, :fname, :mime, :size, :hash,
+                    :cap, :cap, 'seed-pmsf', NULL, NULL, :status, :storage
+                )
+                """,
+                {
+                    "id": eid,
+                    "act": act,
+                    "org": ORG_ID,
+                    "op": _stable_uuid(f"evop:{row['evidence_id']}"),
+                    "fname": row["file_name"],
+                    "mime": row.get("mime_type") or "image/jpeg",
+                    "size": size_bytes,
+                    "hash": digest,
+                    "cap": row["captured_at"],
+                    "status": row.get("review_status") or "submitted",
+                    "storage": storage_key,
+                },
+            )
+        n += 1
+    return n
+
+
+def _upsert_indicator_series() -> int:
+    inds = fetch_all(
+        "SELECT id, code FROM indicators WHERE framework_id = :fw",
+        {"fw": FW_ID},
+    )
+    by_code = {str(r["code"]): str(r["id"]) for r in inds}
+    n = 0
+    for code, series in INDICATOR_SERIES.items():
+        ind_id = by_code.get(code)
+        if not ind_id:
+            continue
+        for period, actual in series.items():
+            existing = fetch_one(
+                """
+                SELECT id FROM indicator_values
+                WHERE indicator_id = :ind AND period_label = :period
+                """,
+                {"ind": ind_id, "period": period},
+            )
+            if existing:
+                execute(
+                    """
+                    UPDATE indicator_values
+                    SET actual_value=:actual, is_cumulative=1, source_kind='manual',
+                        notes=:notes
+                    WHERE id=:id
+                    """,
+                    {
+                        "id": existing["id"],
+                        "actual": actual,
+                        "notes": "Serie demo PMSF (cumulative)",
+                    },
+                )
+            else:
+                execute(
+                    """
+                    INSERT INTO indicator_values (
+                        id, indicator_id, period_label, actual_value, is_cumulative,
+                        source_kind, notes
+                    ) VALUES (
+                        :id, :ind, :period, :actual, 1, 'manual', :notes
+                    )
+                    """,
+                    {
+                        "id": str(uuid4()),
+                        "ind": ind_id,
+                        "period": period,
+                        "actual": actual,
+                        "notes": "Serie demo PMSF (cumulative)",
+                    },
+                )
+            n += 1
+    return n
+
+
+def refresh_pack() -> None:
+    """Idempotent: preuves + fichiers storage + series indicateurs + users."""
+    init_db()
+    if not fetch_one("SELECT id FROM organizations WHERE id = :id", {"id": ORG_ID}):
+        print("PMSF org absente — lancez seed() d'abord.")
+        return
+    ev_n = _upsert_evidences()
+    ind_n = _upsert_indicator_series()
+    _ensure_users()
+    print(f"Refresh PMSF OK — {ev_n} preuves (storage), {ind_n} valeurs indicateurs.")
 
 
 def _stable_uuid(key: str) -> str:
@@ -246,13 +417,13 @@ def seed() -> None:
     init_db()
     if fetch_one("SELECT id FROM organizations WHERE id = :id", {"id": ORG_ID}):
         print("PMSF org already present — skip catalogue seed.")
+        refresh_pack()
         return
 
     budget_rows = [
         r for r in _read_csv("06_budget_par_pays.csv") if r.get("country_code") != "TOTAL"
     ]
     activities = _read_csv("09_jeu_donnees_activites.csv")
-    evidences = _read_csv("10_preuves/inventaire_preuves.csv")
 
     execute(
         """
@@ -504,38 +675,12 @@ def seed() -> None:
             },
         )
 
-    for row in evidences:
-        act = act_id_map.get(row["activity_id"])
-        if not act:
-            continue
-        execute(
-            """
-            INSERT INTO evidences (
-                id, activity_id, organization_id, operation_id, file_name,
-                mime_type, size_bytes, content_sha256, captured_at,
-                client_created_at, device_id, latitude, longitude, review_status
-            ) VALUES (
-                :id, :act, :org, :op, :fname, :mime, 96000, :hash,
-                :cap, :cap, 'seed-pmsf', NULL, NULL, :status
-            )
-            """,
-            {
-                "id": _stable_uuid(f"ev:{row['evidence_id']}"),
-                "act": act,
-                "org": ORG_ID,
-                "op": _stable_uuid(f"evop:{row['evidence_id']}"),
-                "fname": row["file_name"],
-                "mime": row.get("mime_type") or "image/jpeg",
-                "hash": hashlib.sha256(row["file_name"].encode()).hexdigest(),
-                "cap": row["captured_at"],
-                "status": row.get("review_status") or "submitted",
-            },
-        )
-
+    ev_n = _upsert_evidences()
+    ind_n = _upsert_indicator_series()
     _ensure_users()
     print(
         "Seed PMSF OK — org PMSF-DEMO, convention CONV-PMSF-2026-01, "
-        f"{len(activities)} activites, {len(evidences)} preuves."
+        f"{len(activities)} activites, {ev_n} preuves, {ind_n} valeurs indicateurs."
     )
     print(
         "Comptes: admin.pmsf@demo.fieldproof.local / "
@@ -544,4 +689,7 @@ def seed() -> None:
 
 
 if __name__ == "__main__":
-    seed()
+    if "--refresh-pmsf" in sys.argv:
+        refresh_pack()
+    else:
+        seed()

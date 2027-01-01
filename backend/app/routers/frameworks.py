@@ -143,6 +143,22 @@ def create_indicator(payload: IndicatorIn) -> dict:
     return {"id": iid, **payload.model_dump(mode="json")}
 
 
+@router.get("/indicator-targets")
+def list_indicator_targets(indicator_id: str | None = Query(None)) -> dict:
+    """Called by IndicatorsEvolutionPage (App.tsx). Reads indicator_targets."""
+    sql = (
+        "SELECT id, indicator_id, period_label, target_value, "
+        "disaggregation_json, created_at FROM indicator_targets"
+    )
+    params: dict = {}
+    if indicator_id:
+        sql += " WHERE indicator_id = :ind"
+        params["ind"] = indicator_id
+    sql += " ORDER BY period_label"
+    items = db.fetch_all(sql, params)
+    return {"items": items, "count": len(items)}
+
+
 @router.post("/indicator-targets", status_code=201)
 def create_indicator_target(payload: IndicatorTargetIn) -> dict:
     tid = str(uuid4())
