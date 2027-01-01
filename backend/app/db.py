@@ -517,6 +517,18 @@ CREATE TABLE IF NOT EXISTS deliverable_requirements (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS user_llm_keys (
+    id VARCHAR(36) PRIMARY KEY,
+    user_id VARCHAR(36) NOT NULL REFERENCES users(id),
+    provider VARCHAR(32) NOT NULL,
+    ciphertext TEXT NOT NULL,
+    last4 VARCHAR(8) NOT NULL,
+    validated_at TIMESTAMP,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, provider)
+);
+
 CREATE INDEX IF NOT EXISTS idx_beneficiaries_org ON beneficiaries(organization_id);
 CREATE INDEX IF NOT EXISTS idx_attendance_activity ON attendance(activity_id);
 CREATE INDEX IF NOT EXISTS idx_form_templates_org ON form_templates(organization_id);
@@ -527,6 +539,7 @@ CREATE INDEX IF NOT EXISTS idx_ai_runs_org ON ai_runs(organization_id);
 CREATE INDEX IF NOT EXISTS idx_donor_deliverables_org ON donor_deliverables(organization_id);
 CREATE INDEX IF NOT EXISTS idx_community_feedback_org ON community_feedback(organization_id);
 CREATE INDEX IF NOT EXISTS idx_deliverable_reqs_deliv ON deliverable_requirements(deliverable_id);
+CREATE INDEX IF NOT EXISTS idx_user_llm_keys_user ON user_llm_keys(user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_budget_versions_one_current
     ON budget_versions(budget_id) WHERE is_current = 1;
 """

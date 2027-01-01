@@ -15,8 +15,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app import db
 from app.deps import AuthUser, require_admin
-from app.schemas import AiAssistIn, AlertAckIn, ReportTransitionIn
-from app.services import alerts_engine, assistants
+from app.schemas import (
+    AiAssistIn,
+    AlertAckIn,
+    LlmProviderValidateIn,
+    ReportTransitionIn,
+)
+from app.services import alerts_engine, assistants, llm_client, user_llm_keys
 
 router = APIRouter(tags=["intelligence"])
 
@@ -230,3 +235,61 @@ def list_ai_runs(
         {"org": user.organization_id, "lim": limit},
     )
     return {"items": items, "count": len(items)}
+
+
+@router.get("/ai/providers")
+def list_ai_providers(
+    user: Annotated[AuthUser, Depends(require_admin)],
+) -> dict:
+    items = user_llm_keys.list_provider_status(user.user_id)
+    active = user_llm_keys.load_active_key(user.user_id)
+    return {
+        "items": items,
+        "count": len(items),
+        "active_provider": active[0] if active else None,
+        "note": (
+            "La clé appartient à l’utilisateur / son org ; "
+            "FieldProof ne revend pas l’accès. Jamais renvoyée en clair."
+        ),
+    }
+
+
+@router.post("/ai/providers/validate")
+def validate_ai_provider(
+    payload: LlmProviderValidateIn,
+    user: Annotated[AuthUser, Depends(require_admin)],
+) -> dict:
+    try:
+        provider = llm_client.normalize_provider(payload.provider)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    try:
+        result = llm_client.validate_key(provider, payload.api_key)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    saved = user_llm_keys.upsert_validated_key(
+        user.user_id, provider, payload.api_key
+    )
+    return {
+        "ok": True,
+        "provider": saved["provider"],
+        "last4": saved["last4"],
+        "status": "valid",
+        "validated": True,
+        "sample": result.get("sample"),
+    }
+
+
+@router.delete("/ai/providers/{provider}")
+def delete_ai_provider(
+    provider: str,
+    user: Annotated[AuthUser, Depends(require_admin)],
+) -> dict:
+    try:
+        prov = llm_client.normalize_provider(provider)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    ok = user_llm_keys.revoke_key(user.user_id, prov)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Clé introuvable")
+    return {"ok": True, "provider": prov, "status": "revoked"}

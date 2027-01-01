@@ -378,3 +378,10 @@ class CommunityFeedbackIn(BaseModel):
 
 class CommunityFeedbackStatusIn(BaseModel):
     status: str = Field(pattern="^(open|in_progress|resolved|closed)$")
+
+
+class LlmProviderValidateIn(BaseModel):
+    """Body for POST /api/v1/ai/providers/validate (BYOK)."""
+
+    provider: str = Field(min_length=2, max_length=32)
+    api_key: str = Field(min_length=8, max_length=512)

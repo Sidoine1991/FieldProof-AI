@@ -107,6 +107,20 @@ export async function apiPatch(path: string, body: unknown): Promise<unknown> {
   return response.json()
 }
 
+export async function apiDelete(path: string): Promise<unknown> {
+  const response = await apiFetch(path, { method: 'DELETE' })
+  if (!response.ok) {
+    raiseApiError(response.status, await response.text())
+  }
+  const text = await response.text()
+  if (!text) return { ok: true }
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return { ok: true }
+  }
+}
+
 export type ListResponse = { items: Record<string, unknown>[]; count: number }
 
 export async function fetchList(path: string): Promise<ListResponse> {

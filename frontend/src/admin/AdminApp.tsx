@@ -4,7 +4,14 @@
  * Plan: Espace Admin FieldProof + pipeline rapports/IA.
  */
 import { useEffect, useState } from 'react'
-import { apiGet, apiGetBlob, apiPatch, apiPost, fetchList } from '../api'
+import {
+  apiDelete,
+  apiGet,
+  apiGetBlob,
+  apiPatch,
+  apiPost,
+  fetchList,
+} from '../api'
 
 type AdminAppProps = { organizationId: string }
 
@@ -17,6 +24,7 @@ type AdminTab =
   | 'review'
   | 'indicators'
   | 'reports'
+  | 'aiKeys'
   | 'alerts'
   | 'intelligence'
 
@@ -29,6 +37,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: 'review', label: 'Revue preuves' },
   { id: 'indicators', label: 'Suivi indicateurs' },
   { id: 'reports', label: 'Rapports' },
+  { id: 'aiKeys', label: 'IA / Clés' },
   { id: 'alerts', label: 'Alertes' },
   { id: 'intelligence', label: 'Assistants IA' },
 ]
@@ -826,6 +835,263 @@ function IndicatorsPage({ organizationId }: { organizationId: string }) {
   )
 }
 
+type AiProviderItem = {
+  provider: string
+  label: string
+  hint?: string
+  configured: boolean
+  last4?: string | null
+  validated_at?: string | null
+  status: string
+}
+
+function AiKeysPage() {
+  const [items, setItems] = useState<AiProviderItem[]>([])
+  const [activeProvider, setActiveProvider] = useState<string | null>(null)
+  const [note, setNote] = useState('')
+  const [provider, setProvider] = useState('groq')
+  const [apiKey, setApiKey] = useState('')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function refresh() {
+    const raw = (await apiGet('/api/v1/ai/providers')) as {
+      items?: AiProviderItem[]
+      active_provider?: string | null
+      note?: string
+    }
+    setItems(raw.items ?? [])
+    setActiveProvider(raw.active_provider ?? null)
+    setNote(raw.note ?? '')
+  }
+
+  useEffect(() => {
+    void refresh().catch((e) => setMessage((e as Error).message))
+  }, [])
+
+  async function validate() {
+    if (!apiKey.trim()) {
+      setMessage('Collez une clé API.')
+      return
+    }
+    setBusy(true)
+    setMessage('')
+    try {
+      const res = (await apiPost('/api/v1/ai/providers/validate', {
+        provider,
+        api_key: apiKey.trim(),
+      })) as { provider: string; last4: string; status: string }
+      setApiKey('')
+      setMessage(
+        `Clé ${res.provider} validée (…${res.last4}). Stockée chiffrée.`,
+      )
+      await refresh()
+    } catch (e) {
+      setMessage((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function revoke(p: string) {
+    setBusy(true)
+    setMessage('')
+    try {
+      await apiDelete(`/api/v1/ai/providers/${encodeURIComponent(p)}`)
+      setMessage(`Clé ${p} révoquée.`)
+      await refresh()
+    } catch (e) {
+      setMessage((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="panel">
+      <small>ADMIN · IA</small>
+      <h2>Clés API (BYOK)</h2>
+      <p className="muted">
+        Branchez votre clé Groq (recommandé), Anthropic (Claude) ou Google
+        Gemini pour enrichir les rapports. La clé n&apos;est jamais stockée en
+        clair ni dans le navigateur.
+      </p>
+      {note && <p className="muted">{note}</p>}
+      {activeProvider && (
+        <p className="message">
+          Provider actif pour les rapports : <b>{activeProvider}</b>
+        </p>
+      )}
+      <div className="row form-row">
+        <label>
+          Provider
+          <select
+            value={provider}
+            onChange={(e) => setProvider(e.target.value)}
+          >
+            <option value="groq">Groq</option>
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="gemini">Google Gemini</option>
+          </select>
+        </label>
+        <label style={{ flex: 1 }}>
+          Clé API
+          <input
+            type="password"
+            autoComplete="off"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder="Collez la clé puis Valider"
+          />
+        </label>
+      </div>
+      <div className="row actions">
+        <button type="button" disabled={busy} onClick={() => void validate()}>
+          Valider et enregistrer
+        </button>
+      </div>
+      {message && <p className="message">{message}</p>}
+      <div className="table-wrap" style={{ marginTop: '1rem' }}>
+        <table>
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Statut</th>
+              <th>last4</th>
+              <th>Validée</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((it) => (
+              <tr key={it.provider}>
+                <td>
+                  {it.label}
+                  {it.hint ? (
+                    <div className="muted">
+                      <small>{it.hint}</small>
+                    </div>
+                  ) : null}
+                </td>
+                <td>{it.configured ? 'valide' : 'absente'}</td>
+                <td>{it.configured ? `…${it.last4 ?? ''}` : '—'}</td>
+                <td>
+                  {it.validated_at
+                    ? String(it.validated_at).slice(0, 19)
+                    : '—'}
+                </td>
+                <td>
+                  {it.configured ? (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() => void revoke(it.provider)}
+                    >
+                      Supprimer
+                    </button>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+type ReportChart = {
+  id: string
+  title: string
+  type: string
+  labels: string[]
+  series: { name: string; values: number[] }[]
+}
+
+function ReportCharts({ charts }: { charts: ReportChart[] }) {
+  if (!charts.length) return null
+  return (
+    <div className="dash-charts" style={{ marginTop: '1rem' }}>
+      {charts.map((chart) => {
+        const allValues = chart.series.flatMap((s) => s.values)
+        const max = Math.max(1, ...allValues)
+        const primary = chart.series[0]
+        return (
+          <div key={chart.id} className="dash-chart">
+            <h3>{chart.title}</h3>
+            {chart.series.length <= 1 || chart.id === 'finance_execution' ? (
+              <ul className="bar-list">
+                {(chart.labels ?? []).map((label, i) => {
+                  const value = Number(primary?.values?.[i] ?? 0)
+                  return (
+                    <li key={`${chart.id}-${label}`}>
+                      <div className="bar-meta">
+                        <span>{label}</span>
+                        <b>
+                          {value.toLocaleString('fr-FR', {
+                            maximumFractionDigits: 1,
+                          })}
+                          {primary?.name && chart.id === 'finance_execution'
+                            ? ` ${primary.name}`
+                            : ''}
+                        </b>
+                      </div>
+                      <div className="bar-track">
+                        <div
+                          className="bar-fill bar-fill--planned"
+                          style={{
+                            width: `${Math.round((value / max) * 100)}%`,
+                          }}
+                        />
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <ul className="bar-list">
+                {chart.series.map((s) => {
+                  const last = Number(s.values[s.values.length - 1] ?? 0)
+                  return (
+                    <li key={`${chart.id}-${s.name}`}>
+                      <div className="bar-meta">
+                        <span>
+                          {s.name}
+                          {chart.labels?.length
+                            ? ` · ${chart.labels.join(' → ')}`
+                            : ''}
+                        </span>
+                        <b>
+                          {s.values
+                            .map((v) =>
+                              Number(v).toLocaleString('fr-FR', {
+                                maximumFractionDigits: 0,
+                              }),
+                            )
+                            .join(' / ')}
+                        </b>
+                      </div>
+                      <div className="bar-track">
+                        <div
+                          className="bar-fill bar-fill--validated"
+                          style={{
+                            width: `${Math.round((last / max) * 100)}%`,
+                          }}
+                        />
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function ReportsPage({ organizationId }: { organizationId: string }) {
   const [period, setPeriod] = useState('2026-T1')
   const [reportType, setReportType] = useState('quarterly')
@@ -838,6 +1104,8 @@ function ReportsPage({ organizationId }: { organizationId: string }) {
   const [reportId, setReportId] = useState('')
   const [list, setList] = useState<Record<string, unknown>[]>([])
   const [busy, setBusy] = useState(false)
+  const [hasLlmKey, setHasLlmKey] = useState<boolean | null>(null)
+  const [activeProvider, setActiveProvider] = useState<string | null>(null)
 
   async function refreshList() {
     const res = await fetchList(
@@ -858,6 +1126,17 @@ function ReportsPage({ organizationId }: { organizationId: string }) {
     )
       .then((r) => setProjects(r.items))
       .catch(() => undefined)
+    void apiGet('/api/v1/ai/providers')
+      .then((raw) => {
+        const res = raw as {
+          items?: { configured?: boolean }[]
+          active_provider?: string | null
+        }
+        const configured = (res.items ?? []).some((i) => i.configured)
+        setHasLlmKey(configured)
+        setActiveProvider(res.active_provider ?? null)
+      })
+      .catch(() => setHasLlmKey(false))
   }, [organizationId])
 
   const projectsFiltered = conventionId
@@ -899,7 +1178,11 @@ function ReportsPage({ organizationId }: { organizationId: string }) {
         {},
       )) as { payload: Record<string, unknown> }
       setPayload(res.payload)
-      setMessage('Enrichissement IA appliqué (heuristique ou LLM si clé présente).')
+      setMessage(
+        hasLlmKey
+          ? `Enrichissement LLM (${activeProvider ?? 'clé'}) + graphiques.`
+          : 'Enrichissement heuristique (ajoutez une clé dans IA / Clés pour le LLM).',
+      )
     } catch (e) {
       setMessage((e as Error).message)
     } finally {
@@ -941,6 +1224,7 @@ function ReportsPage({ organizationId }: { organizationId: string }) {
       label: string
       claim: string
     }[]) ?? []
+  const charts = (payload?.charts as ReportChart[] | undefined) ?? []
 
   return (
     <>
@@ -952,6 +1236,20 @@ function ReportsPage({ organizationId }: { organizationId: string }) {
           citations. Choisissez la convention ou le projet concernés. Une
           personne doit relire avant publication.
         </p>
+        {hasLlmKey === false && (
+          <p className="message warn">
+            Ajoutez une clé Groq / Claude / Gemini dans l&apos;onglet{' '}
+            <b>IA / Clés</b> pour l&apos;enrichissement LLM. Sans clé, la
+            synthèse reste heuristique ; les graphiques restent disponibles.
+          </p>
+        )}
+        {hasLlmKey === true && (
+          <p className="message">
+            Clé LLM active
+            {activeProvider ? ` (${activeProvider})` : ''} — enrichissement
+            narratif + graphiques indicateurs / finance.
+          </p>
+        )}
         <div className="row form-row">
           <label>
             Type
@@ -1044,13 +1342,18 @@ function ReportsPage({ organizationId }: { organizationId: string }) {
         {payload && (
           <div className="ai-box">
             <small>
-              Mode IA : {String(payload.ai_mode ?? '—')} · tags :{' '}
+              Mode IA : {String(payload.ai_mode ?? '—')}
+              {payload.ai_provider
+                ? ` (${String(payload.ai_provider)})`
+                : ''}{' '}
+              · tags :{' '}
               {Array.isArray(payload.ai_tags)
                 ? (payload.ai_tags as string[]).join(', ')
                 : '—'}{' '}
               · citations : {citations.length}
             </small>
             <p>{String(payload.ai_summary ?? '')}</p>
+            <ReportCharts charts={charts} />
             {sections.map((s) => (
               <article key={s.title}>
                 <b>{s.title}</b>
@@ -2306,6 +2609,7 @@ export default function AdminApp({ organizationId }: AdminAppProps) {
         <IndicatorsPage organizationId={organizationId} />
       )}
       {tab === 'reports' && <ReportsPage organizationId={organizationId} />}
+      {tab === 'aiKeys' && <AiKeysPage />}
       {tab === 'alerts' && <AlertsPage />}
       {tab === 'intelligence' && (
         <IntelligencePage organizationId={organizationId} />

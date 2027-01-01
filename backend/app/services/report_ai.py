@@ -7,8 +7,6 @@ Plan: Espace Admin FieldProof + pipeline rapports/IA — heuristic, never auto-v
 
 from __future__ import annotations
 
-import json
-import os
 import re
 from collections import defaultdict
 from typing import Any
@@ -166,43 +164,138 @@ def _heuristic_summary(
     )
 
 
-def _try_llm_summary(prompt: str) -> str | None:
-    api_key = os.getenv("OPENAI_API_KEY")
-    if not api_key:
+def _try_llm_summary(
+    prompt: str,
+    *,
+    provider: str | None = None,
+    api_key: str | None = None,
+) -> str | None:
+    """BYOK LLM summary; returns None on missing key or provider error."""
+    if not provider or not api_key:
         return None
     try:
-        import urllib.request
+        from app.services import llm_client
 
-        body = json.dumps(
-            {
-                "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
-                "messages": [
-                    {
-                        "role": "system",
-                        "content": (
-                            "Tu rédiges un résumé M&E concis en français pour un "
-                            "rapport ONG. Ne valide aucune preuve. Max 120 mots."
-                        ),
-                    },
-                    {"role": "user", "content": prompt[:4000]},
-                ],
-                "max_tokens": 220,
-            }
-        ).encode("utf-8")
-        req = urllib.request.Request(
-            "https://api.openai.com/v1/chat/completions",
-            data=body,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-            method="POST",
+        return llm_client.chat(
+            provider,
+            api_key,
+            [
+                {
+                    "role": "system",
+                    "content": (
+                        "Tu rédiges un résumé M&E concis en français pour un "
+                        "rapport ONG. Ne valide aucune preuve. N'invente pas de "
+                        "chiffres. Max 120 mots. Agrégats seulement, pas de PII."
+                    ),
+                },
+                {"role": "user", "content": prompt[:4000]},
+            ],
+            max_tokens=220,
         )
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        return data["choices"][0]["message"]["content"].strip()
     except Exception:
         return None
+
+
+def build_chart_specs(
+    *,
+    indicator_rows: list[dict[str, Any]],
+    indicator_series: list[dict[str, Any]] | None = None,
+    finance: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """App-side charts from M&E data (not LLM-generated images)."""
+    charts: list[dict[str, Any]] = []
+
+    # Indicator achievement bars (actual vs target)
+    labels: list[str] = []
+    actuals: list[float] = []
+    targets: list[float] = []
+    for row in indicator_rows[:12]:
+        code = str(row.get("code") or "")
+        if not code:
+            continue
+        try:
+            actual = float(row["actual_value"]) if row.get("actual_value") is not None else None
+            target = float(row["target_value"]) if row.get("target_value") is not None else None
+        except (TypeError, ValueError):
+            continue
+        if actual is None and target is None:
+            continue
+        labels.append(code)
+        actuals.append(actual if actual is not None else 0.0)
+        targets.append(target if target is not None else 0.0)
+    if labels:
+        charts.append(
+            {
+                "id": "indicators_actual_target",
+                "title": "Indicateurs — réalisé vs cible",
+                "type": "bar",
+                "labels": labels,
+                "series": [
+                    {"name": "Réalisé", "values": actuals},
+                    {"name": "Cible", "values": targets},
+                ],
+            }
+        )
+
+    # Quarterly series (T1–T4) when available
+    if indicator_series:
+        # Group by period order
+        period_set: list[str] = []
+        by_code: dict[str, dict[str, float]] = defaultdict(dict)
+        for pt in indicator_series:
+            code = str(pt.get("code") or "")
+            period = str(pt.get("period_label") or "")
+            if not code or not period:
+                continue
+            try:
+                val = float(pt.get("actual_value"))
+            except (TypeError, ValueError):
+                continue
+            by_code[code][period] = val
+            if period not in period_set:
+                period_set.append(period)
+        period_set = sorted(period_set)
+        if period_set and by_code:
+            series = []
+            for code, periods in sorted(by_code.items())[:6]:
+                series.append(
+                    {
+                        "name": code,
+                        "values": [periods.get(p, 0.0) for p in period_set],
+                    }
+                )
+            charts.append(
+                {
+                    "id": "indicators_t1_t4",
+                    "title": "Indicateurs — série trimestrielle",
+                    "type": "line",
+                    "labels": period_set,
+                    "series": series,
+                }
+            )
+
+    if finance:
+        planned = float(finance.get("planned") or 0)
+        committed = float(finance.get("committed") or 0)
+        paid = float(finance.get("paid") or 0)
+        currency = str(finance.get("currency") or "EUR")
+        if planned or committed or paid:
+            charts.append(
+                {
+                    "id": "finance_execution",
+                    "title": f"Finance — prévu / engagé / payé ({currency})",
+                    "type": "bar",
+                    "labels": ["Prévu", "Engagé", "Payé"],
+                    "series": [
+                        {
+                            "name": currency,
+                            "values": [planned, committed, paid],
+                        }
+                    ],
+                }
+            )
+
+    return charts
 
 
 def enrich_report_payload(
@@ -211,6 +304,10 @@ def enrich_report_payload(
     evidences: list[dict[str, Any]],
     indicator_rows: list[dict[str, Any]],
     report_meta: dict[str, Any],
+    llm_provider: str | None = None,
+    llm_api_key: str | None = None,
+    indicator_series: list[dict[str, Any]] | None = None,
+    finance: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     groups = group_by_period_and_class(activities)
     indicator_snapshot = build_indicator_snapshot(indicator_rows)
@@ -289,15 +386,23 @@ def enrich_report_payload(
         f"Citations={len(citations)}\n"
         f"{sections[1]['body'][:1500]}"
     )
-    llm = _try_llm_summary(prompt)
+    llm = _try_llm_summary(
+        prompt, provider=llm_provider, api_key=llm_api_key
+    )
     ai_mode = "llm" if llm else "heuristic"
     ai_summary = llm or _heuristic_summary(
         groups, len(evidences), indicator_snapshot, citations
     )
+    charts = build_chart_specs(
+        indicator_rows=indicator_rows,
+        indicator_series=indicator_series,
+        finance=finance,
+    )
 
     return {
-        "version": 2,
+        "version": 3,
         "ai_mode": ai_mode,
+        "ai_provider": llm_provider if llm else None,
         "ai_tags": ai_tags,
         "ai_summary": ai_summary,
         "groups": {
@@ -317,6 +422,7 @@ def enrich_report_payload(
         "evidence_ids": evidence_ids,
         "indicator_snapshot": indicator_snapshot,
         "citations": citations,
+        "charts": charts,
         "sections": sections,
         "note": "IA propose avec citations ; validation humaine obligatoire.",
     }

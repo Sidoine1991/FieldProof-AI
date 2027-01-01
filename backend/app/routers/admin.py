@@ -19,7 +19,7 @@ from app import db
 from app.config import is_sqlite
 from app.deps import AuthUser, require_admin
 from app.schemas import EvidenceReviewIn, ImportPayloadIn, ReportGenerateIn
-from app.services import report_ai
+from app.services import report_ai, user_llm_keys
 from app.services import storage as object_storage
 
 # Caller: main.py include_router; dashboard month query needs is_sqlite.
@@ -689,6 +689,52 @@ def _indicator_rows_for_org(organization_id: str) -> list[dict]:
     return indicator_tracking(_U()).get("items", [])  # type: ignore[arg-type]
 
 
+def _indicator_series_for_org(organization_id: str) -> list[dict]:
+    return db.fetch_all(
+        """
+        SELECT i.code, i.name, v.period_label, v.actual_value
+        FROM indicator_values v
+        JOIN indicators i ON i.id = v.indicator_id
+        JOIN results_frameworks f ON f.id = i.framework_id
+        WHERE f.organization_id = :org
+        ORDER BY i.code, v.period_label
+        """,
+        {"org": organization_id},
+    )
+
+
+def _finance_snapshot_for_org(organization_id: str) -> dict:
+    row = db.fetch_one(
+        """
+        SELECT
+          COALESCE(SUM(bl.amount_planned), 0) AS planned,
+          COALESCE((
+            SELECT SUM(c.amount) FROM commitments c
+            JOIN budget_lines bl2 ON bl2.id = c.budget_line_id
+            JOIN budget_versions bv2 ON bv2.id = bl2.budget_version_id
+              AND bv2.is_current = 1
+            JOIN budgets b2 ON b2.id = bv2.budget_id
+            WHERE b2.organization_id = :org AND c.status != 'cancelled'
+          ), 0) AS committed,
+          COALESCE((
+            SELECT SUM(p.amount) FROM payments p
+            WHERE p.organization_id = :org AND p.status = 'paid'
+          ), 0) AS paid,
+          COALESCE((
+            SELECT b3.currency FROM budgets b3
+            WHERE b3.organization_id = :org
+            ORDER BY b3.year DESC LIMIT 1
+          ), 'EUR') AS currency
+        FROM budget_lines bl
+        JOIN budget_versions bv ON bv.id = bl.budget_version_id AND bv.is_current = 1
+        JOIN budgets b ON b.id = bv.budget_id
+        WHERE b.organization_id = :org
+        """,
+        {"org": organization_id},
+    )
+    return row or {"planned": 0, "committed": 0, "paid": 0, "currency": "EUR"}
+
+
 @router.post("/reports/generate")
 def generate_report(
     payload: ReportGenerateIn,
@@ -715,6 +761,9 @@ def generate_report(
         {"org": org},
     )
     indicator_rows = _indicator_rows_for_org(org)
+    indicator_series = _indicator_series_for_org(org)
+    finance = _finance_snapshot_for_org(org)
+    llm_creds = user_llm_keys.load_active_key(user.user_id)
     title = payload.title or (
         f"Rapport {payload.report_type} {payload.period_label}"
     )
@@ -734,6 +783,10 @@ def generate_report(
             evidences=evidences,
             indicator_rows=indicator_rows,
             report_meta=meta,
+            llm_provider=llm_creds[0] if llm_creds else None,
+            llm_api_key=llm_creds[1] if llm_creds else None,
+            indicator_series=indicator_series,
+            finance=finance,
         )
     else:
         body = {
@@ -743,6 +796,11 @@ def generate_report(
             "evidence_ids": [str(e["id"]) for e in evidences],
             "indicator_snapshot": report_ai.build_indicator_snapshot(
                 indicator_rows
+            ),
+            "charts": report_ai.build_chart_specs(
+                indicator_rows=indicator_rows,
+                indicator_series=indicator_series,
+                finance=finance,
             ),
             "note": "Brouillon sans enrichissement IA.",
         }
@@ -799,6 +857,9 @@ def ai_enrich_report(
         {"org": org},
     )
     indicator_rows = _indicator_rows_for_org(org)
+    indicator_series = _indicator_series_for_org(org)
+    finance = _finance_snapshot_for_org(org)
+    llm_creds = user_llm_keys.load_active_key(user.user_id)
     body = report_ai.enrich_report_payload(
         activities=activities,
         evidences=evidences,
@@ -810,6 +871,10 @@ def ai_enrich_report(
             "report_type": report.get("report_type"),
             "period_label": report.get("period_label"),
         },
+        llm_provider=llm_creds[0] if llm_creds else None,
+        llm_api_key=llm_creds[1] if llm_creds else None,
+        indicator_series=indicator_series,
+        finance=finance,
     )
     db.execute(
         "UPDATE reports SET payload_json = :payload WHERE id = :id",
