@@ -107,9 +107,7 @@ def admin_dashboard(user: Annotated[AuthUser, Depends(require_admin)]) -> dict:
     )
     evidence_cards = []
     for ev in recent_evidences:
-        has_file = bool(
-            ev.get("storage_key") and object_storage.exists(str(ev["storage_key"]))
-        )
+        has_file = _evidence_file_available(ev.get("storage_key"), ev.get("file_name"))
         evidence_cards.append(
             {
                 **{k: ev[k] for k in ev.keys() if k != "storage_key"},
@@ -301,9 +299,7 @@ def list_admin_evidences(
     raw = db.fetch_all(sql, params)
     items = []
     for ev in raw:
-        has_file = bool(
-            ev.get("storage_key") and object_storage.exists(str(ev["storage_key"]))
-        )
+        has_file = _evidence_file_available(ev.get("storage_key"), ev.get("file_name"))
         items.append(
             {
                 **{k: ev[k] for k in ev.keys() if k != "storage_key"},
@@ -333,6 +329,13 @@ def _pack_evidence_path(file_name: str | None) -> Path | None:
         except OSError:
             continue
     return None
+
+
+def _evidence_file_available(storage_key: object, file_name: object) -> bool:
+    key = str(storage_key) if storage_key else ""
+    if key and object_storage.exists(key):
+        return True
+    return _pack_evidence_path(str(file_name) if file_name else None) is not None
 
 
 @router.get("/evidences/{evidence_id}/file")
