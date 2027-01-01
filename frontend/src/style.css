@@ -647,6 +647,36 @@ select {
   margin-top: 12px;
 }
 
+.account-type {
+  margin: 0.75rem 0 1rem;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.account-type legend {
+  padding: 0 4px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--soil);
+}
+
+.radio-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0.45rem 0;
+  font-weight: 400;
+}
+
+.radio-row input {
+  margin-top: 3px;
+}
+
+.radio-row b {
+  font-size: 0.92rem;
+}
+
 .purpose-panel .purpose-body {
   margin-top: 8px;
 }

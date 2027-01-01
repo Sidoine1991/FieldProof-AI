@@ -118,6 +118,7 @@ function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
   const [country, setCountry] = useState('BJ')
   const [password2, setPassword2] = useState('')
   const [otp, setOtp] = useState('')
+  const [accountType, setAccountType] = useState<'admin' | 'field'>('admin')
 
   const countries = useMemo(() => listCountries('fr'), [])
 
@@ -209,6 +210,7 @@ function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
         birth_year: Number(birthYear),
         phone: phone.trim(),
         country_code: country,
+        account_type: accountType,
       })
       setPendingEmail(res.email)
       setInfo(res.message)
@@ -333,6 +335,39 @@ function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
               ))}
             </select>
           </label>
+          <fieldset className="account-type">
+            <legend>Type de compte</legend>
+            <label className="radio-row">
+              <input
+                type="radio"
+                name="account_type"
+                checked={accountType === 'admin'}
+                onChange={() => setAccountType('admin')}
+              />
+              <span>
+                <b>Responsable / Admin</b>
+                <small className="muted">
+                  {' '}
+                  — revue des preuves, budget, indicateurs, rapports
+                </small>
+              </span>
+            </label>
+            <label className="radio-row">
+              <input
+                type="radio"
+                name="account_type"
+                checked={accountType === 'field'}
+                onChange={() => setAccountType('field')}
+              />
+              <span>
+                <b>Agent terrain</b>
+                <small className="muted">
+                  {' '}
+                  — collecte d’activités et de preuves sur le terrain
+                </small>
+              </span>
+            </label>
+          </fieldset>
           <button disabled={busy}>{busy ? 'Inscription…' : "S'inscrire"}</button>
         </form>
         <p className="muted">

@@ -59,6 +59,12 @@ async function apiFetch(
         `API timeout (${timeoutMs / 1000}s) — backend indisponible ou saturé.`,
       )
     }
+    const msg = e instanceof Error ? e.message : String(e)
+    if (/failed to fetch|networkerror|load failed/i.test(msg)) {
+      throw new Error(
+        "Impossible de joindre l’API (réseau ou serveur). Réessayez dans un instant.",
+      )
+    }
     throw e
   }
 }
@@ -136,6 +142,8 @@ export type RegisterPayload = {
   birth_year: number
   phone: string
   country_code: string
+  /** admin = Espace Admin ; field = Espace Terrain */
+  account_type: 'admin' | 'field'
 }
 
 export type RegisterResponse = {

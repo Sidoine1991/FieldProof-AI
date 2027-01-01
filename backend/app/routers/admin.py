@@ -15,10 +15,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from app import db
+from app.config import is_sqlite
 from app.deps import AuthUser, require_admin
 from app.schemas import EvidenceReviewIn, ImportPayloadIn, ReportGenerateIn
 from app.services import report_ai
 from app.services import storage as object_storage
+
+# Caller: main.py include_router; dashboard month query needs is_sqlite.
+# User: « Failed to fetch difficuké de charger le tableau de bord admin »
 
 router = APIRouter(tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -178,14 +182,20 @@ def admin_dashboard(user: Annotated[AuthUser, Depends(require_admin)]) -> dict:
         params,
     ) or {"planned": 0, "committed": 0, "paid": 0}
 
+    # Postgres rejects COALESCE(timestamp, '') — use dialect-safe month bucket.
+    month_expr = (
+        "strftime('%Y-%m', activity_date)"
+        if is_sqlite
+        else "to_char(activity_date, 'YYYY-MM')"
+    )
     activities_by_month = db.fetch_all(
-        """
-        SELECT substr(COALESCE(activity_date, ''), 1, 7) AS month,
+        f"""
+        SELECT {month_expr} AS month,
                COUNT(*) AS n
         FROM activity_realizations
         WHERE organization_id = :org
           AND activity_date IS NOT NULL
-        GROUP BY substr(COALESCE(activity_date, ''), 1, 7)
+        GROUP BY {month_expr}
         ORDER BY month DESC
         LIMIT 6
         """,

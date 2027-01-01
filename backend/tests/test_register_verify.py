@@ -80,6 +80,33 @@ def test_register_verify_login_flow() -> None:
     assert "org_admin" in body["roles"]
 
 
+def test_register_field_agent_role() -> None:
+    clear_last_dev_otp()
+    payload = {
+        **_REGISTER,
+        "email": "agent.terrain@example.com",
+        "account_type": "field",
+        "job_title": "Animateur",
+    }
+    r = client.post("/api/v1/auth/register", json=payload)
+    assert r.status_code == 200, r.text
+    code = get_last_dev_otp()
+    assert code
+    v = client.post(
+        "/api/v1/auth/verify-email",
+        json={"email": payload["email"], "code": code},
+    )
+    assert v.status_code == 200, v.text
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": payload["email"], "password": payload["password"]},
+    )
+    assert login.status_code == 200, login.text
+    roles = login.json()["roles"]
+    assert "field_agent" in roles
+    assert "org_admin" not in roles
+
+
 def test_bad_otp_rejected() -> None:
     clear_last_dev_otp()
     payload = {**_REGISTER, "email": "other.user@example.com"}

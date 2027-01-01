@@ -103,6 +103,8 @@ class RegisterIn(BaseModel):
     birth_year: int = Field(ge=1920, le=2015)
     phone: str = Field(min_length=6, max_length=64)
     country_code: str = Field(min_length=2, max_length=2)
+    # admin = Espace Admin (org_admin); field = Espace Terrain (field_agent)
+    account_type: str = Field(default="admin", min_length=4, max_length=16)
 
     @field_validator("country_code")
     @classmethod
@@ -116,6 +118,16 @@ class RegisterIn(BaseModel):
     @classmethod
     def normalize_email(cls, v: str) -> str:
         return _normalize_email(v)
+
+    @field_validator("account_type")
+    @classmethod
+    def normalize_account_type(cls, v: str) -> str:
+        raw = (v or "admin").strip().lower()
+        if raw in ("admin", "org_admin", "responsable"):
+            return "admin"
+        if raw in ("field", "field_agent", "terrain", "agent"):
+            return "field"
+        raise ValueError("account_type must be admin or field")
 
 
 class RegisterOut(BaseModel):
@@ -347,6 +359,11 @@ def register(
             "ph": hash_password(payload.password),
         },
     )
+    roles = (
+        ["org_admin", "se_coord"]
+        if payload.account_type == "admin"
+        else ["field_agent"]
+    )
     db.execute(
         """
         INSERT INTO memberships (id, user_id, organization_id, roles_json, is_active)
@@ -356,7 +373,7 @@ def register(
             "id": str(uuid4()),
             "uid": uid,
             "org": org_id,
-            "roles": json.dumps(["org_admin"]),
+            "roles": json.dumps(roles),
         },
     )
     code = "000000" if uses_supabase_otp() else _issue_otp(uid)

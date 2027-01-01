@@ -113,16 +113,41 @@ function EvidenceThumb({
 }
 
 function DashboardPage() {
+  // Retry UI for dashboard load failures (user: Failed to fetch tableau de bord).
   const [data, setData] = useState<Dashboard | null>(null)
   const [error, setError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
+    let cancelled = false
+    setError('')
+    setData(null)
     void apiGet('/api/v1/admin/dashboard')
-      .then((res) => setData(res as Dashboard))
-      .catch((e: Error) => setError(e.message))
-  }, [])
+      .then((res) => {
+        if (!cancelled) setData(res as Dashboard)
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setError(e.message)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [reloadKey])
 
-  if (error) return <p className="error">{error}</p>
+  if (error) {
+    return (
+      <div>
+        <p className="error">{error}</p>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => setReloadKey((k) => k + 1)}
+        >
+          Réessayer
+        </button>
+      </div>
+    )
+  }
   if (!data) return <p className="muted">Chargement du tableau de bord…</p>
 
   const k = data.kpis
