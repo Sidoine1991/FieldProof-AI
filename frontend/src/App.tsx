@@ -641,8 +641,9 @@ function DocumentsPage() {
       <small>MODULE M&E</small>
       <h2>Documents à télécharger</h2>
       <p className="muted">
-        Document de projet, PTBA 2026, convention, cadre logique et modèles —
-        pack Paix du Monde (fiction démo).
+        Onglet <b>Documents</b> (mode Terrain / M&E) — document de projet, PTBA
+        2026, convention, cadre logique et modèles du pack Paix du Monde
+        (fiction démo). Aussi disponible dans Admin → Documents.
       </p>
       {error && <p className="error">{error}</p>}
       {!error && items.length === 0 && (

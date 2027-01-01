@@ -14,9 +14,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app import db
 from app.deps import AuthUser, require_admin
+# Caller: AdminApp FinancePage edit/delete lines. User CONTINU CRUD tables.
 from app.schemas import (
     BudgetIn,
     BudgetLineIn,
+    BudgetLineUpdateIn,
     CommitmentIn,
     ExpenseIn,
     PaymentIn,
@@ -207,6 +209,51 @@ def create_budget_line(
         },
     )
     return {"id": lid, **payload.model_dump(mode="json")}
+
+
+@router.patch("/budget-lines/{line_id}")
+def update_budget_line(
+    line_id: str,
+    payload: BudgetLineUpdateIn,
+    user: Annotated[AuthUser, Depends(require_admin)],
+) -> dict:
+    if not _line_in_org(line_id, user.organization_id):
+        raise HTTPException(status_code=404, detail="Budget line not found")
+    data = payload.model_dump(exclude_unset=True)
+    if not data:
+        row = db.fetch_one("SELECT * FROM budget_lines WHERE id = :id", {"id": line_id})
+        return row or {"id": line_id}
+    sets = ", ".join(f"{k} = :{k}" for k in data)
+    db.execute(
+        f"UPDATE budget_lines SET {sets} WHERE id = :id",
+        {"id": line_id, **data},
+    )
+    row = db.fetch_one("SELECT * FROM budget_lines WHERE id = :id", {"id": line_id})
+    return row or {"id": line_id, **data}
+
+
+@router.delete("/budget-lines/{line_id}")
+def delete_budget_line(
+    line_id: str,
+    user: Annotated[AuthUser, Depends(require_admin)],
+) -> dict:
+    if not _line_in_org(line_id, user.organization_id):
+        raise HTTPException(status_code=404, detail="Budget line not found")
+    # Cascade related finance rows for this line (org-scoped via line check).
+    db.execute(
+        """
+        DELETE FROM payments WHERE expense_id IN (
+          SELECT id FROM expenses WHERE budget_line_id = :id
+        ) OR commitment_id IN (
+          SELECT id FROM commitments WHERE budget_line_id = :id
+        )
+        """,
+        {"id": line_id},
+    )
+    db.execute("DELETE FROM expenses WHERE budget_line_id = :id", {"id": line_id})
+    db.execute("DELETE FROM commitments WHERE budget_line_id = :id", {"id": line_id})
+    db.execute("DELETE FROM budget_lines WHERE id = :id", {"id": line_id})
+    return {"ok": True, "id": line_id, "status": "deleted"}
 
 
 @router.post("/commitments", status_code=201)

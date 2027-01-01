@@ -5,11 +5,13 @@ No prior file. Table: reports. Schema: ReportIn.
 User: "vas propre, mais u ne dois pas mere les données mais u consrui l'archiecure comple, nos donness serons uilisé lors des demos".
 """
 
+from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app import db
+from app.deps import AuthUser, require_admin
 from app.schemas import ReportIn
 
 router = APIRouter(tags=["reports"])
@@ -55,3 +57,30 @@ def create_report(payload: ReportIn) -> dict:
         },
     )
     return {"id": rid, **payload.model_dump(mode="json")}
+
+
+@router.delete("/reports/{report_id}")
+def delete_report(
+    report_id: str,
+    user: Annotated[AuthUser, Depends(require_admin)],
+) -> dict:
+    row = db.fetch_one(
+        "SELECT id, status FROM reports WHERE id = :id AND organization_id = :org",
+        {"id": report_id, "org": user.organization_id},
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Report not found")
+    db.execute(
+        "DELETE FROM report_approvals WHERE report_id = :id",
+        {"id": report_id},
+    )
+    db.execute(
+        "DELETE FROM reports WHERE id = :id AND organization_id = :org",
+        {"id": report_id, "org": user.organization_id},
+    )
+    return {
+        "ok": True,
+        "id": report_id,
+        "previous_status": row.get("status"),
+        "status": "deleted",
+    }

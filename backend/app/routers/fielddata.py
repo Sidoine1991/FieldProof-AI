@@ -16,9 +16,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app import db
 from app.deps import AuthUser, require_admin
+# Caller AdminApp BeneficiariesPage → PATCH/DELETE /beneficiaries.
+# User: « CONTINU » — tables avec modifier/supprimer si saisie ou import incorrect.
 from app.schemas import (
     AttendanceIn,
     BeneficiaryIn,
+    BeneficiaryUpdateIn,
     FormSubmissionIn,
     FormTemplateIn,
     IndicatorComputeIn,
@@ -78,6 +81,73 @@ def create_beneficiary(
         },
     )
     return {"id": bid, **payload.model_dump(mode="json")}
+
+
+@router.patch("/beneficiaries/{beneficiary_id}")
+def update_beneficiary(
+    beneficiary_id: str,
+    payload: BeneficiaryUpdateIn,
+    user: Annotated[AuthUser, Depends(require_admin)],
+) -> dict:
+    row = db.fetch_one(
+        "SELECT * FROM beneficiaries WHERE id = :id AND organization_id = :org",
+        {"id": beneficiary_id, "org": user.organization_id},
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Beneficiary not found")
+    data = payload.model_dump(exclude_unset=True)
+    if not data:
+        return {"id": beneficiary_id, **{k: row[k] for k in row}}
+    sets = ", ".join(f"{k} = :{k}" for k in data)
+    db.execute(
+        f"UPDATE beneficiaries SET {sets} WHERE id = :id AND organization_id = :org",
+        {"id": beneficiary_id, "org": user.organization_id, **data},
+    )
+    updated = db.fetch_one(
+        "SELECT * FROM beneficiaries WHERE id = :id",
+        {"id": beneficiary_id},
+    )
+    return updated or {"id": beneficiary_id, **data}
+
+
+@router.delete("/beneficiaries/{beneficiary_id}")
+def delete_beneficiary(
+    beneficiary_id: str,
+    user: Annotated[AuthUser, Depends(require_admin)],
+) -> dict:
+    row = db.fetch_one(
+        "SELECT id FROM beneficiaries WHERE id = :id AND organization_id = :org",
+        {"id": beneficiary_id, "org": user.organization_id},
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Beneficiary not found")
+    db.execute(
+        "DELETE FROM attendance WHERE beneficiary_id = :id AND organization_id = :org",
+        {"id": beneficiary_id, "org": user.organization_id},
+    )
+    db.execute(
+        "DELETE FROM beneficiaries WHERE id = :id AND organization_id = :org",
+        {"id": beneficiary_id, "org": user.organization_id},
+    )
+    return {"ok": True, "id": beneficiary_id, "status": "deleted"}
+
+
+@router.delete("/attendance/{attendance_id}")
+def delete_attendance(
+    attendance_id: str,
+    user: Annotated[AuthUser, Depends(require_admin)],
+) -> dict:
+    row = db.fetch_one(
+        "SELECT id FROM attendance WHERE id = :id AND organization_id = :org",
+        {"id": attendance_id, "org": user.organization_id},
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Attendance not found")
+    db.execute(
+        "DELETE FROM attendance WHERE id = :id AND organization_id = :org",
+        {"id": attendance_id, "org": user.organization_id},
+    )
+    return {"ok": True, "id": attendance_id, "status": "deleted"}
 
 
 @router.get("/attendance")

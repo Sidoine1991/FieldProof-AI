@@ -23,6 +23,7 @@ type AdminTab =
   | 'imports'
   | 'review'
   | 'indicators'
+  | 'documents'
   | 'reports'
   | 'aiKeys'
   | 'alerts'
@@ -36,6 +37,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: 'imports', label: 'Imports' },
   { id: 'review', label: 'Revue preuves' },
   { id: 'indicators', label: 'Suivi indicateurs' },
+  { id: 'documents', label: 'Documents' },
   { id: 'reports', label: 'Rapports' },
   { id: 'aiKeys', label: 'IA / Clés' },
   { id: 'alerts', label: 'Alertes' },
@@ -746,6 +748,8 @@ function IndicatorsPage({ organizationId }: { organizationId: string }) {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [period, setPeriod] = useState('2026-T1')
+  const [editId, setEditId] = useState('')
+  const [editActual, setEditActual] = useState('')
 
   async function refresh() {
     const res = await fetchList('/api/v1/admin/indicator-tracking')
@@ -776,13 +780,38 @@ function IndicatorsPage({ organizationId }: { organizationId: string }) {
     }
   }
 
+  async function saveActual(id: string) {
+    const n = Number(editActual)
+    if (Number.isNaN(n)) {
+      setError('Valeur réalisé invalide.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      await apiPatch(`/api/v1/admin/indicators/${id}/actual`, {
+        actual_value: n,
+        period_label: period,
+        notes: 'Correction admin',
+      })
+      setEditId('')
+      setEditActual('')
+      setMessage(`Réalisé mis à jour pour ${period}.`)
+      await refresh()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <section className="panel">
       <small>ADMIN · INDICATEURS</small>
       <h2>Suivi des indicateurs</h2>
       <p className="muted">
-        Baseline, cible, réalisé et écart. Le recalcul s&apos;appuie sur les
-        présences et les activités enregistrées.
+        Baseline, cible, réalisé et écart. Corrigez un réalisé mal saisi /
+        importé via Modifier.
       </p>
       <div className="row form-row">
         <label>
@@ -809,27 +838,158 @@ function IndicatorsPage({ organizationId }: { organizationId: string }) {
                 <th>Réalisé</th>
                 <th>Écart</th>
                 <th>%</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
-              {items.map((row) => (
-                <tr key={String(row.id)}>
-                  <td>{String(row.code ?? '—')}</td>
-                  <td>{String(row.name ?? '—')}</td>
-                  <td>{String(row.baseline_value ?? '—')}</td>
-                  <td>{String(row.target_value ?? '—')}</td>
-                  <td>{String(row.actual_value ?? '—')}</td>
-                  <td>{row.gap != null ? String(row.gap) : '—'}</td>
-                  <td>
-                    {row.achievement_pct != null
-                      ? `${Number(row.achievement_pct).toFixed(0)}%`
-                      : '—'}
-                  </td>
-                </tr>
-              ))}
+              {items.map((row) => {
+                const id = String(row.id)
+                const editing = editId === id
+                return (
+                  <tr key={id}>
+                    <td>{String(row.code ?? '—')}</td>
+                    <td>{String(row.name ?? '—')}</td>
+                    <td>{String(row.baseline_value ?? '—')}</td>
+                    <td>{String(row.target_value ?? '—')}</td>
+                    <td>
+                      {editing ? (
+                        <input
+                          value={editActual}
+                          onChange={(e) => setEditActual(e.target.value)}
+                          style={{ width: '6rem' }}
+                        />
+                      ) : (
+                        String(row.actual_value ?? '—')
+                      )}
+                    </td>
+                    <td>{row.gap != null ? String(row.gap) : '—'}</td>
+                    <td>
+                      {row.achievement_pct != null
+                        ? `${Number(row.achievement_pct).toFixed(0)}%`
+                        : '—'}
+                    </td>
+                    <td>
+                      {editing ? (
+                        <div className="row actions">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void saveActual(id)}
+                          >
+                            Enregistrer
+                          </button>
+                          <button
+                            type="button"
+                            className="secondary"
+                            onClick={() => {
+                              setEditId('')
+                              setEditActual('')
+                            }}
+                          >
+                            Annuler
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={busy}
+                          onClick={() => {
+                            setEditId(id)
+                            setEditActual(
+                              row.actual_value != null
+                                ? String(row.actual_value)
+                                : '',
+                            )
+                          }}
+                        >
+                          Modifier
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
+      )}
+    </section>
+  )
+}
+
+function AdminDocumentsPage() {
+  const [items, setItems] = useState<
+    {
+      slug: string
+      title: string
+      file_name: string
+      download_path: string
+    }[]
+  >([])
+  const [error, setError] = useState('')
+  const [busySlug, setBusySlug] = useState('')
+
+  useEffect(() => {
+    void apiGet('/api/v1/org-documents')
+      .then((res) => {
+        const data = res as { items?: typeof items }
+        setItems(data.items ?? [])
+      })
+      .catch((e: Error) => setError(e.message))
+  }, [])
+
+  async function download(slug: string, fileName: string, path: string) {
+    setBusySlug(slug)
+    setError('')
+    try {
+      const blob = await apiGetBlob(path)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusySlug('')
+    }
+  }
+
+  return (
+    <section className="panel">
+      <small>ADMIN · DOCUMENTS</small>
+      <h2>Documents à télécharger</h2>
+      <p className="muted">
+        Pack projet PMSF (convention, PTBA, cadre logique, modèles). Aussi
+        accessible en mode Terrain → onglet <b>Documents</b>.
+      </p>
+      {error && <p className="error">{error}</p>}
+      {items.length === 0 && !error ? (
+        <p className="muted">
+          Aucun document pour cette organisation (pack PMSF uniquement).
+        </p>
+      ) : (
+        <ul className="doc-list">
+          {items.map((doc) => (
+            <li key={doc.slug}>
+              <div>
+                <strong>{doc.title}</strong>
+                <div className="muted">{doc.file_name}</div>
+              </div>
+              <button
+                type="button"
+                disabled={busySlug === doc.slug}
+                onClick={() =>
+                  void download(doc.slug, doc.file_name, doc.download_path)
+                }
+              >
+                {busySlug === doc.slug ? 'Téléchargement…' : 'Télécharger'}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )
@@ -1447,16 +1607,52 @@ function ReportsPage({ organizationId }: { organizationId: string }) {
                     <td>{String(r.title)}</td>
                     <td>{String(r.status)}</td>
                     <td>
-                      <button
-                        type="button"
-                        className="secondary"
-                        onClick={() => {
-                          setReportId(String(r.id))
-                          setMessage(`Rapport sélectionné : ${String(r.title)}`)
-                        }}
-                      >
-                        Sélectionner
-                      </button>
+                      <div className="row actions">
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => {
+                            setReportId(String(r.id))
+                            setMessage(
+                              `Rapport sélectionné : ${String(r.title)}`,
+                            )
+                          }}
+                        >
+                          Sélectionner
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={busy}
+                          onClick={() => {
+                            if (
+                              !window.confirm(
+                                `Supprimer le rapport « ${String(r.title)} » ?`,
+                              )
+                            ) {
+                              return
+                            }
+                            void (async () => {
+                              setBusy(true)
+                              try {
+                                await apiDelete(`/api/v1/reports/${String(r.id)}`)
+                                if (reportId === String(r.id)) {
+                                  setReportId('')
+                                  setPayload(null)
+                                }
+                                setMessage('Rapport supprimé.')
+                                await refreshList()
+                              } catch (e) {
+                                setMessage((e as Error).message)
+                              } finally {
+                                setBusy(false)
+                              }
+                            })()
+                          }}
+                        >
+                          Supprimer
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -2212,6 +2408,10 @@ function BeneficiariesPage({ organizationId }: { organizationId: string }) {
   const [busy, setBusy] = useState(false)
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
+  const [editId, setEditId] = useState('')
+  const [editName, setEditName] = useState('')
+  const [editCode, setEditCode] = useState('')
+  const [editLocality, setEditLocality] = useState('')
 
   async function load() {
     setError('')
@@ -2253,14 +2453,58 @@ function BeneficiariesPage({ organizationId }: { organizationId: string }) {
     }
   }
 
+  async function saveEdit(id: string) {
+    if (editName.trim().length < 2) return
+    setBusy(true)
+    try {
+      await apiPatch(`/api/v1/beneficiaries/${id}`, {
+        full_name: editName.trim(),
+        external_code: editCode.trim() || null,
+        locality: editLocality.trim() || null,
+      })
+      setEditId('')
+      await load()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function remove(id: string, label: string) {
+    if (!window.confirm(`Supprimer « ${label} » et ses présences ?`)) return
+    setBusy(true)
+    try {
+      await apiDelete(`/api/v1/beneficiaries/${id}`)
+      await load()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removeAttendance(id: string) {
+    if (!window.confirm('Supprimer cette présence ?')) return
+    setBusy(true)
+    try {
+      await apiDelete(`/api/v1/attendance/${id}`)
+      await load()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <>
       <section className="panel">
         <small>ADMIN · BÉNÉFICIAIRES</small>
         <h2>Bénéficiaires</h2>
         <p className="muted">
-          Liste des personnes suivies. Les présences servent au recalcul des
-          indicateurs.
+          Liste des personnes suivies. Modifiez ou supprimez en cas de saisie /
+          import incorrect.
         </p>
         <div className="row form-row">
           <label>
@@ -2289,17 +2533,95 @@ function BeneficiariesPage({ organizationId }: { organizationId: string }) {
                   <th>Nom</th>
                   <th>Localité</th>
                   <th>Statut</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
-                {items.map((b) => (
-                  <tr key={String(b.id)}>
-                    <td>{String(b.external_code ?? '—')}</td>
-                    <td>{String(b.full_name)}</td>
-                    <td>{String(b.locality ?? '—')}</td>
-                    <td>{String(b.status)}</td>
-                  </tr>
-                ))}
+                {items.map((b) => {
+                  const id = String(b.id)
+                  const editing = editId === id
+                  return (
+                    <tr key={id}>
+                      <td>
+                        {editing ? (
+                          <input
+                            value={editCode}
+                            onChange={(e) => setEditCode(e.target.value)}
+                          />
+                        ) : (
+                          String(b.external_code ?? '—')
+                        )}
+                      </td>
+                      <td>
+                        {editing ? (
+                          <input
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
+                          />
+                        ) : (
+                          String(b.full_name)
+                        )}
+                      </td>
+                      <td>
+                        {editing ? (
+                          <input
+                            value={editLocality}
+                            onChange={(e) => setEditLocality(e.target.value)}
+                          />
+                        ) : (
+                          String(b.locality ?? '—')
+                        )}
+                      </td>
+                      <td>{String(b.status)}</td>
+                      <td>
+                        {editing ? (
+                          <div className="row actions">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void saveEdit(id)}
+                            >
+                              Enregistrer
+                            </button>
+                            <button
+                              type="button"
+                              className="secondary"
+                              onClick={() => setEditId('')}
+                            >
+                              Annuler
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="row actions">
+                            <button
+                              type="button"
+                              className="secondary"
+                              disabled={busy}
+                              onClick={() => {
+                                setEditId(id)
+                                setEditName(String(b.full_name ?? ''))
+                                setEditCode(String(b.external_code ?? ''))
+                                setEditLocality(String(b.locality ?? ''))
+                              }}
+                            >
+                              Modifier
+                            </button>
+                            <button
+                              type="button"
+                              className="secondary"
+                              disabled={busy}
+                              onClick={() =>
+                                void remove(id, String(b.full_name ?? id))
+                              }
+                            >
+                              Supprimer
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -2318,6 +2640,7 @@ function BeneficiariesPage({ organizationId }: { organizationId: string }) {
                   <th>Bénéficiaire</th>
                   <th>Activité</th>
                   <th>Présent</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
@@ -2326,6 +2649,16 @@ function BeneficiariesPage({ organizationId }: { organizationId: string }) {
                     <td>{String(row.beneficiary_name ?? row.beneficiary_id)}</td>
                     <td>{String(row.activity_id).slice(0, 8)}…</td>
                     <td>{Number(row.present) ? 'oui' : 'non'}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() => void removeAttendance(String(row.id))}
+                      >
+                        Supprimer
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -2368,6 +2701,9 @@ function FinancePage({ organizationId }: { organizationId: string }) {
   const [summaryLoading, setSummaryLoading] = useState(false)
   const [year, setYear] = useState(2026)
   const [title, setTitle] = useState('Budget analytique')
+  const [editLineId, setEditLineId] = useState('')
+  const [editLineTitle, setEditLineTitle] = useState('')
+  const [editLineAmount, setEditLineAmount] = useState('')
 
   async function load(preferredId?: string) {
     setError('')
@@ -2575,19 +2911,141 @@ function FinancePage({ organizationId }: { organizationId: string }) {
                   <th>Engagé</th>
                   <th>Dépensé</th>
                   <th>Payé</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
-                {summary.lines.map((line) => (
-                  <tr key={String(line.id)}>
-                    <td>{String(line.code ?? '—')}</td>
-                    <td>{String(line.title)}</td>
-                    <td>{fmt(Number(line.amount_planned))}</td>
-                    <td>{fmt(Number(line.committed))}</td>
-                    <td>{fmt(Number(line.expended))}</td>
-                    <td>{fmt(Number(line.paid))}</td>
-                  </tr>
-                ))}
+                {summary.lines.map((line) => {
+                  const id = String(line.id)
+                  const editing = editLineId === id
+                  return (
+                    <tr key={id}>
+                      <td>{String(line.code ?? '—')}</td>
+                      <td>
+                        {editing ? (
+                          <input
+                            value={editLineTitle}
+                            onChange={(e) => setEditLineTitle(e.target.value)}
+                          />
+                        ) : (
+                          String(line.title)
+                        )}
+                      </td>
+                      <td>
+                        {editing ? (
+                          <input
+                            value={editLineAmount}
+                            onChange={(e) => setEditLineAmount(e.target.value)}
+                            style={{ width: '7rem' }}
+                          />
+                        ) : (
+                          fmt(Number(line.amount_planned))
+                        )}
+                      </td>
+                      <td>{fmt(Number(line.committed))}</td>
+                      <td>{fmt(Number(line.expended))}</td>
+                      <td>{fmt(Number(line.paid))}</td>
+                      <td>
+                        {editing ? (
+                          <div className="row actions">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => {
+                                const amount = Number(editLineAmount)
+                                if (Number.isNaN(amount) || amount < 0) {
+                                  setError('Montant prévu invalide.')
+                                  return
+                                }
+                                void (async () => {
+                                  setBusy(true)
+                                  try {
+                                    await apiPatch(
+                                      `/api/v1/budget-lines/${id}`,
+                                      {
+                                        title: editLineTitle.trim(),
+                                        amount_planned: amount,
+                                      },
+                                    )
+                                    setEditLineId('')
+                                    await load(selectedId)
+                                  } catch (e) {
+                                    setError(
+                                      e instanceof Error
+                                        ? e.message
+                                        : String(e),
+                                    )
+                                  } finally {
+                                    setBusy(false)
+                                  }
+                                })()
+                              }}
+                            >
+                              Enregistrer
+                            </button>
+                            <button
+                              type="button"
+                              className="secondary"
+                              onClick={() => setEditLineId('')}
+                            >
+                              Annuler
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="row actions">
+                            <button
+                              type="button"
+                              className="secondary"
+                              disabled={busy}
+                              onClick={() => {
+                                setEditLineId(id)
+                                setEditLineTitle(String(line.title ?? ''))
+                                setEditLineAmount(
+                                  String(line.amount_planned ?? ''),
+                                )
+                              }}
+                            >
+                              Modifier
+                            </button>
+                            <button
+                              type="button"
+                              className="secondary"
+                              disabled={busy}
+                              onClick={() => {
+                                if (
+                                  !window.confirm(
+                                    `Supprimer la ligne « ${String(line.title)} » (engagements/paiements liés) ?`,
+                                  )
+                                ) {
+                                  return
+                                }
+                                void (async () => {
+                                  setBusy(true)
+                                  try {
+                                    await apiDelete(
+                                      `/api/v1/budget-lines/${id}`,
+                                    )
+                                    await load(selectedId)
+                                  } catch (e) {
+                                    setError(
+                                      e instanceof Error
+                                        ? e.message
+                                        : String(e),
+                                    )
+                                  } finally {
+                                    setBusy(false)
+                                  }
+                                })()
+                              }}
+                            >
+                              Supprimer
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -2611,8 +3069,9 @@ export default function AdminApp({ organizationId }: AdminAppProps) {
         </h1>
         <p>
           Validez les preuves, suivez le budget (prévu → engagé → payé), les
-          indicateurs et les livrables bailleur. L&apos;IA aide à repérer et à
-          rédiger ; c&apos;est l&apos;équipe qui décide.
+          indicateurs et les livrables bailleur. Documents téléchargeables :
+          onglet <b>Documents</b>. Corrigez une saisie/import via Modifier /
+          Supprimer dans les tableaux.
         </p>
       </section>
 
@@ -2646,6 +3105,7 @@ export default function AdminApp({ organizationId }: AdminAppProps) {
       {tab === 'indicators' && (
         <IndicatorsPage organizationId={organizationId} />
       )}
+      {tab === 'documents' && <AdminDocumentsPage />}
       {tab === 'reports' && <ReportsPage organizationId={organizationId} />}
       {tab === 'aiKeys' && <AiKeysPage />}
       {tab === 'alerts' && <AlertsPage />}

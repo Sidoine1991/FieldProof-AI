@@ -385,3 +385,25 @@ class LlmProviderValidateIn(BaseModel):
 
     provider: str = Field(min_length=2, max_length=32)
     api_key: str = Field(min_length=8, max_length=512)
+
+
+class BeneficiaryUpdateIn(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=255)
+    external_code: str | None = None
+    locality: str | None = None
+    status: str | None = None
+    notes: str | None = None
+    sex: str | None = None
+    birth_year: int | None = None
+
+
+class BudgetLineUpdateIn(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    code: str | None = None
+    amount_planned: float | None = Field(default=None, ge=0)
+
+
+class IndicatorActualUpdateIn(BaseModel):
+    actual_value: float
+    period_label: str = Field(min_length=2, max_length=64)
+    notes: str | None = None

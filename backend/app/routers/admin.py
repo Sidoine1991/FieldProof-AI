@@ -18,7 +18,12 @@ from fastapi.responses import FileResponse
 from app import db
 from app.config import is_sqlite
 from app.deps import AuthUser, require_admin
-from app.schemas import EvidenceReviewIn, ImportPayloadIn, ReportGenerateIn
+from app.schemas import (
+    EvidenceReviewIn,
+    ImportPayloadIn,
+    IndicatorActualUpdateIn,
+    ReportGenerateIn,
+)
 from app.services import report_ai, user_llm_keys
 from app.services import storage as object_storage
 
@@ -404,6 +409,78 @@ def review_evidence(
         "review_status": payload.review_status,
         "previous": existing.get("review_status"),
         "notes": payload.notes,
+    }
+
+
+@router.patch("/indicators/{indicator_id}/actual")
+def update_indicator_actual(
+    indicator_id: str,
+    payload: IndicatorActualUpdateIn,
+    user: Annotated[AuthUser, Depends(require_admin)],
+) -> dict:
+    """Correct a mistyped/imported realized value for a period."""
+    ind = db.fetch_one(
+        """
+        SELECT i.id FROM indicators i
+        JOIN results_frameworks f ON f.id = i.framework_id
+        WHERE i.id = :id AND f.organization_id = :org
+        """,
+        {"id": indicator_id, "org": user.organization_id},
+    )
+    if not ind:
+        raise HTTPException(status_code=404, detail="Indicator not found")
+    existing = db.fetch_one(
+        """
+        SELECT id FROM indicator_values
+        WHERE indicator_id = :ind AND period_label = :period
+        ORDER BY recorded_at DESC LIMIT 1
+        """,
+        {"ind": indicator_id, "period": payload.period_label},
+    )
+    if existing:
+        db.execute(
+            """
+            UPDATE indicator_values
+            SET actual_value = :actual, notes = :notes, source_kind = 'manual_correction'
+            WHERE id = :id
+            """,
+            {
+                "actual": payload.actual_value,
+                "notes": payload.notes,
+                "id": existing["id"],
+            },
+        )
+        return {
+            "id": existing["id"],
+            "indicator_id": indicator_id,
+            "period_label": payload.period_label,
+            "actual_value": payload.actual_value,
+            "updated": True,
+        }
+    vid = str(uuid4())
+    db.execute(
+        """
+        INSERT INTO indicator_values (
+            id, indicator_id, period_label, actual_value, is_cumulative,
+            source_kind, notes
+        ) VALUES (
+            :id, :ind, :period, :actual, 1, 'manual_correction', :notes
+        )
+        """,
+        {
+            "id": vid,
+            "ind": indicator_id,
+            "period": payload.period_label,
+            "actual": payload.actual_value,
+            "notes": payload.notes,
+        },
+    )
+    return {
+        "id": vid,
+        "indicator_id": indicator_id,
+        "period_label": payload.period_label,
+        "actual_value": payload.actual_value,
+        "updated": False,
     }
 
 
