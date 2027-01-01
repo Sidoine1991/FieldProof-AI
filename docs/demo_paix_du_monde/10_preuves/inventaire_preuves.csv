@@ -1,0 +1,10 @@
+evidence_id,activity_id,country_code,file_name,mime_type,captured_at,review_status,notes
+EV-ML-01,ACT-ML-2026-02,ML,ml_formation_mediateurs_lot1.jpg,image/jpeg,2026-02-11T10:20:00,validated,salle formation Segou
+EV-ML-02,ACT-ML-2026-03,ML,ml_espace_dialogue_segou.jpg,image/jpeg,2026-02-25T15:05:00,validated,espace dialogue
+EV-ML-03,ACT-ML-2026-04,ML,ml_pv_mediation_q1.md,text/markdown,2026-03-12T17:40:00,validated,PV resume
+EV-BF-01,ACT-BF-2026-02,BF,bf_formation_animateurs_lot1.jpg,image/jpeg,2026-02-12T11:10:00,validated,formation Koudougou
+EV-BF-02,ACT-BF-2026-05,BF,bf_atelier_jeunesse.jpg,image/jpeg,2026-04-22T14:30:00,submitted,atelier Bobo
+EV-NE-01,ACT-NE-2026-02,NE,ne_formation_mediateurs_lot1.jpg,image/jpeg,2026-02-18T09:45:00,validated,formation Dosso
+EV-NE-02,ACT-NE-2026-05,NE,ne_dialogue_intercommunautaire.jpg,image/jpeg,2026-04-29T16:00:00,needs_fix,cadrage a completer
+EV-LY-01,ACT-LY-2026-01,LY,ly_mediation_urbaine.jpg,image/jpeg,2026-03-11T13:20:00,validated,atelier Tripoli
+EV-SN-01,ACT-SN-2026-01,SN,sn_coordination_regionale.jpg,image/jpeg,2026-06-03T10:00:00,validated,reunion Dakar

@@ -3,7 +3,9 @@
 Comment utiliser l’application de A à Z.  
 **App :** http://127.0.0.1:5173/ · **API :** http://127.0.0.1:8000/docs  
 
-**Compte démo :** `admin@demo.fieldproof.local` / `demo-admin-change-me`
+**Compte démo IFRIZ :** `admin@demo.fieldproof.local` / `demo-admin-change-me`  
+**Compte démo PMSF :** `admin.pmsf@demo.fieldproof.local` / `demo-pmsf-change-me` (après `python -m app.seed_paix_du_monde`)  
+**Pack recruteurs :** [docs/demo_paix_du_monde/00_README.md](demo_paix_du_monde/00_README.md) — Paix du Monde Sans Frontières (fiction multi-pays).
 
 **Règle simple :** le terrain enregistre ; l’Admin valide. L’IA propose, elle ne valide jamais une preuve.
 
@@ -34,8 +36,9 @@ Après connexion, basculez avec **Terrain | Admin** en haut de l’écran.
 
 1. Lancer le backend (`uvicorn` port **8000**).  
 2. Lancer le frontend (Vite port **5173**).  
-3. Si besoin : `python -m app.seed_demo` dans `backend/`.  
-4. Ouvrir http://127.0.0.1:5173/ et se connecter.
+3. Si besoin : `python -m app.seed_demo` dans `backend/` (catalogue IFRIZ).  
+4. Pour la démo multi-pays PMSF : `python -m app.seed_paix_du_monde` (ne remplace pas IFRIZ).  
+5. Ouvrir http://127.0.0.1:5173/ et se connecter.
 
 Sans seed, peu de PTBA / budgets / bénéficiaires seront disponibles.
 

@@ -1,0 +1,36 @@
+activity_id,country_code,ptba_code,title,activity_date,location,participants,status,evidence_hint
+ACT-ML-2026-01,ML,ML-A-01,Diagnostic rapide regions prioritaires Mali,2026-01-14,Bamako,18,completed,liste+rapport
+ACT-ML-2026-02,ML,ML-A-02,Formation mediateurs communautaires lot 1,2026-02-11,Segou,28,completed,presence+photos
+ACT-ML-2026-03,ML,ML-A-03,Ouverture espace de dialogue Segou,2026-02-25,Segou,42,completed,presence+photo
+ACT-ML-2026-04,ML,ML-A-04,Mediation communautaire Q1 Segou,2026-03-12,Segou,16,completed,pv+presence
+ACT-ML-2026-05,ML,ML-A-05,Atelier jeunesse cohesion,2026-04-16,Mopti,36,completed,presence+photos
+ACT-ML-2026-06,ML,ML-A-06,Cycle mediations Q2 Mopti,2026-05-20,Mopti,14,completed,pv+photo
+ACT-ML-2026-07,ML,ML-A-06,Mediation suivi accords locaux,2026-06-10,Segou,12,completed,pv
+ACT-ML-2026-08,ML,ML-A-07,Formation lot 2 et formateurs,2026-07-15,Bamako,24,completed,presence+photos
+ACT-ML-2026-09,ML,ML-A-08,Mediations Q3 et suivi,2026-09-09,Mopti,15,planned,pv+presence
+ACT-ML-2026-10,ML,ML-A-09,Atelier capitalisation locale,2026-10-21,Bamako,30,planned,presence+rapport
+ACT-BF-2026-01,BF,BF-A-01,Diagnostic et cartographie acteurs,2026-01-16,Ouagadougou,20,completed,liste+rapport
+ACT-BF-2026-02,BF,BF-A-02,Formation animateurs lot 1,2026-02-12,Koudougou,26,completed,presence+photos
+ACT-BF-2026-03,BF,BF-A-03,Espace de dialogue communautaire,2026-03-05,Koudougou,38,completed,presence+photo
+ACT-BF-2026-04,BF,BF-A-04,Mediation Q1,2026-03-18,Koudougou,14,completed,pv+presence
+ACT-BF-2026-05,BF,BF-A-05,Atelier jeunesse clubs de paix,2026-04-22,Bobo-Dioulasso,40,completed,presence+photos
+ACT-BF-2026-06,BF,BF-A-06,Mediations Q2,2026-05-27,Bobo-Dioulasso,13,completed,pv
+ACT-BF-2026-07,BF,BF-A-07,Renforcement comites locaux,2026-07-08,Ouagadougou,22,completed,presence+liste
+ACT-BF-2026-08,BF,BF-A-08,Mediations Q3 et suivi,2026-09-16,Koudougou,12,planned,pv+presence
+ACT-BF-2026-09,BF,BF-A-09,Capitalisation pays,2026-10-28,Ouagadougou,28,planned,rapport
+ACT-NE-2026-01,NE,NE-A-01,Diagnostic zones d intervention,2026-01-20,Niamey,17,completed,liste+rapport
+ACT-NE-2026-02,NE,NE-A-02,Formation mediateurs lot 1,2026-02-18,Dosso,27,completed,presence+photos
+ACT-NE-2026-03,NE,NE-A-03,Ouverture espace de dialogue,2026-03-04,Dosso,35,completed,presence+photo
+ACT-NE-2026-04,NE,NE-A-04,Mediation Q1,2026-03-19,Dosso,15,completed,pv+presence
+ACT-NE-2026-05,NE,NE-A-05,Dialogue intercommunautaire,2026-04-29,Maradi,32,completed,presence+pv
+ACT-NE-2026-06,NE,NE-A-06,Mediations Q2,2026-06-11,Maradi,14,completed,pv+photo
+ACT-NE-2026-07,NE,NE-A-07,Formation lot 2,2026-07-22,Niamey,23,completed,presence+photos
+ACT-NE-2026-08,NE,NE-A-08,Mediations Q3,2026-09-10,Maradi,13,planned,pv
+ACT-NE-2026-09,NE,NE-A-09,Capitalisation locale,2026-11-04,Niamey,26,planned,rapport
+ACT-TD-2026-01,TD,TD-A-01,Diagnostic partenaires locaux,2026-02-05,NDjamena,16,completed,liste
+ACT-LY-2026-01,LY,LY-A-01,Atelier mediation urbaine,2026-03-11,Tripoli,22,completed,presence+photos
+ACT-AF-2026-01,AF,AF-A-01,Formation mediateurs (session adaptee),2026-04-08,Kabul,20,completed,presence
+ACT-NG-2026-01,NG,NG-A-01,Dialogue communautaire Etat pilote,2026-05-14,Abuja,30,completed,presence+photo
+ACT-SN-2026-01,SN,SN-D-01,Coordination regionale Dakar,2026-06-03,Dakar,12,completed,pv+liste
+ACT-CI-2026-01,CI,CI-A-01,Atelier prevention communautaire,2026-07-09,Abidjan,24,completed,presence
+ACT-GH-2026-01,GH,GH-A-01,Echange regional capitalisation,2026-09-24,Accra,18,planned,rapport
