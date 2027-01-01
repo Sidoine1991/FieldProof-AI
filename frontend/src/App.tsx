@@ -42,7 +42,7 @@ type ModuleId =
 
 /** Ordre = séquence découverte (cadre → terrain → capitalisation). */
 const MODULES: { id: ModuleId; label: string }[] = [
-  { id: 'why', label: 'Pourquoi' },
+  { id: 'why', label: 'Accueil' },
   { id: 'collect', label: 'Terrain' },
   { id: 'conventions', label: 'Conventions' },
   { id: 'projects', label: 'Projets' },
@@ -77,13 +77,16 @@ function AuthShell({
         <BrandMark />
         <div>
           <b>FieldProof AI</b>
-          <small>Preuves terrain · revue S&E · suivi de projet</small>
+          <small>Traçabilité · S&E · pilotage des projets</small>
         </div>
       </header>
       <div className="auth-landing-grid">
-        <section className="panel purpose-panel auth-why" aria-label="Pourquoi FieldProof">
+        <section
+          className="panel purpose-panel auth-why"
+          aria-label="FieldProof — traçabilité des projets"
+        >
           <small>ACCUEIL</small>
-          <h2>Pourquoi FieldProof AI ?</h2>
+          <h2>Traçabilité intelligente des projets</h2>
           <PurposeContent />
         </section>
         <section className="panel auth-panel">
@@ -907,7 +910,7 @@ export default function App() {
             className="mod"
             onClick={() => setPurposeOpen(true)}
           >
-            Pourquoi ?
+            À propos
           </button>
           <a className="mod" href="/didacticiel.html" target="_blank" rel="noreferrer">
             Didacticiel
@@ -942,7 +945,7 @@ export default function App() {
       ) : (
         <>
           <p className="journey-hint muted">
-            Parcours conseillé : Pourquoi → Terrain (puis sync) → Cadre / PTBA →
+            Parcours conseillé : Accueil → Terrain (puis sync) → Cadre / PTBA →
             Indicateurs → Rapports. Passez en <b>Admin</b> pour la revue des
             preuves et le budget.
           </p>
