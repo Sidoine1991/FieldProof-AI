@@ -18,7 +18,7 @@ from app import db
 from app.services import secret_box
 from app.services.llm_client import PROVIDERS, normalize_provider
 
-_PROVIDER_PREF = ("groq", "anthropic", "gemini")
+_PROVIDER_PREF = ("groq", "anthropic", "gemini", "freellm")
 
 
 def list_provider_status(user_id: str) -> list[dict[str, Any]]:
@@ -30,8 +30,29 @@ def list_provider_status(user_id: str) -> list[dict[str, Any]]:
         {"uid": user_id},
     )
     by_p = {str(r["provider"]): r for r in rows}
+    server = load_server_fallback_key()
     items: list[dict[str, Any]] = []
     for key, meta in PROVIDERS.items():
+        # BYOK UI: anthropic stays user-only; freellm is server/local fallback.
+        if key == "freellm":
+            # Shown as platform fallback, not a BYOK slot users paste into.
+            items.append(
+                {
+                    "provider": key,
+                    "label": meta["label"],
+                    "hint": meta["hint"],
+                    "configured": bool(server and server[0] == "freellm"),
+                    "last4": None,
+                    "validated_at": None,
+                    "status": (
+                        "server_fallback"
+                        if server and server[0] == "freellm"
+                        else "missing"
+                    ),
+                    "byok": False,
+                }
+            )
+            continue
         row = by_p.get(key)
         active = bool(row and int(row.get("is_active") or 0) == 1)
         items.append(
@@ -43,6 +64,7 @@ def list_provider_status(user_id: str) -> list[dict[str, Any]]:
                 "last4": row.get("last4") if active else None,
                 "validated_at": row.get("validated_at") if active else None,
                 "status": "valid" if active else "missing",
+                "byok": True,
             }
         )
     return items
@@ -112,7 +134,7 @@ def revoke_key(user_id: str, provider: str) -> bool:
 
 
 def load_active_key(user_id: str) -> tuple[str, str] | None:
-    """Return (provider, api_key); prefer Groq, else last validated."""
+    """Return (provider, api_key): user BYOK first, else server demo fallback."""
     rows = db.fetch_all(
         """
         SELECT provider, ciphertext, validated_at
@@ -122,19 +144,35 @@ def load_active_key(user_id: str) -> tuple[str, str] | None:
         """,
         {"uid": user_id},
     )
-    if not rows:
-        return None
+    if rows:
+        by_prov = {str(r["provider"]): r for r in rows}
+        chosen = None
+        for pref in _PROVIDER_PREF:
+            if pref in by_prov:
+                chosen = by_prov[pref]
+                break
+        if chosen is None:
+            chosen = rows[0]
+        try:
+            plain = secret_box.decrypt_secret(str(chosen["ciphertext"]))
+            return str(chosen["provider"]), plain
+        except ValueError:
+            pass
+    return load_server_fallback_key()
 
-    by_prov = {str(r["provider"]): r for r in rows}
-    chosen = None
-    for pref in _PROVIDER_PREF:
-        if pref in by_prov:
-            chosen = by_prov[pref]
-            break
-    if chosen is None:
-        chosen = rows[0]
-    try:
-        plain = secret_box.decrypt_secret(str(chosen["ciphertext"]))
-    except ValueError:
-        return None
-    return str(chosen["provider"]), plain
+
+def load_server_fallback_key() -> tuple[str, str] | None:
+    """Demo order: Gemini → Groq → FreeLLM (env on Render / local)."""
+    from app.config import settings
+
+    gemini = (settings.gemini_api_key or "").strip()
+    if gemini:
+        return "gemini", gemini
+    groq = (settings.groq_api_key or "").strip()
+    if groq:
+        return "groq", groq
+    freellm = (settings.freellm_api_key or "").strip()
+    base = (settings.freellm_base_url or "").strip()
+    if freellm and base:
+        return "freellm", freellm
+    return None

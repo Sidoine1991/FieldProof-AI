@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 import httpx
 
-Provider = Literal["groq", "anthropic", "gemini"]
+Provider = Literal["groq", "anthropic", "gemini", "freellm"]
 
 PROVIDERS: dict[str, dict[str, str]] = {
     "groq": {
@@ -31,6 +31,11 @@ PROVIDERS: dict[str, dict[str, str]] = {
         "default_model": "gemini-2.0-flash",
         "hint": "generateContent — clé AI Studio / Cloud",
     },
+    "freellm": {
+        "label": "FreeLLM API",
+        "default_model": "auto",
+        "hint": "OpenAI-compatible local/proxy — /v1/chat/completions",
+    },
 }
 
 TIMEOUT_S = 18.0
@@ -42,8 +47,10 @@ def normalize_provider(raw: str) -> Provider:
         return "anthropic"
     if p in ("google", "gemini"):
         return "gemini"
-    if p == "groq":
+    if p in ("groq", "grok"):  # grok typo → Groq (not xAI)
         return "groq"
+    if p in ("freellm", "free-llm", "freellmapi"):
+        return "freellm"
     raise ValueError(f"Provider inconnu: {raw}")
 
 
@@ -54,10 +61,11 @@ def chat(
     *,
     model: str | None = None,
     max_tokens: int = 220,
+    base_url: str | None = None,
 ) -> str:
     """Return assistant text. Raises ValueError on bad provider/key/response."""
     key = (api_key or "").strip()
-    if not key:
+    if not key and normalize_provider(provider) != "freellm":
         raise ValueError("api_key vide")
     prov = normalize_provider(provider)
     meta = PROVIDERS[prov]
@@ -69,6 +77,25 @@ def chat(
             use_model,
             messages,
             max_tokens,
+            provider_label="groq",
+        )
+    if prov == "freellm":
+        from app.config import settings
+
+        root = (base_url or settings.freellm_base_url or "").rstrip("/")
+        if not root:
+            raise ValueError("FREELLM_BASE_URL manquant")
+        if root.endswith("/chat/completions"):
+            url = root
+        else:
+            url = f"{root}/chat/completions"
+        return _chat_openai_compat(
+            url,
+            key or "freellm",
+            model or settings.freellm_model or use_model,
+            messages,
+            max_tokens,
+            provider_label="freellm",
         )
     if prov == "anthropic":
         return _chat_anthropic(key, use_model, messages, max_tokens)
@@ -122,6 +149,8 @@ def _chat_openai_compat(
     model: str,
     messages: list[dict[str, str]],
     max_tokens: int,
+    *,
+    provider_label: str = "openai",
 ) -> str:
     payload = {
         "model": model,
@@ -139,12 +168,12 @@ def _chat_openai_compat(
             json=payload,
         )
     if resp.status_code >= 400:
-        raise ValueError(_provider_error("groq", resp.status_code, resp.text))
+        raise ValueError(_provider_error(provider_label, resp.status_code, resp.text))
     data = resp.json()
     try:
         return str(data["choices"][0]["message"]["content"]).strip()
     except (KeyError, IndexError, TypeError) as exc:
-        raise ValueError("Réponse Groq inattendue") from exc
+        raise ValueError(f"Réponse {provider_label} inattendue") from exc
 
 
 def _chat_anthropic(

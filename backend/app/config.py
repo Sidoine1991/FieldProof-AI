@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     supabase_service_role_key: str = ""
     # Where Supabase magic-link / signup redirects land (must match Site URL allow-list)
     frontend_public_url: str = "http://127.0.0.1:5173"
+    # Demo/server LLM fallbacks (BYOK user keys still win). Never commit real values.
+    gemini_api_key: str = ""
+    groq_api_key: str = ""
+    freellm_api_key: str = ""
+    freellm_base_url: str = "http://127.0.0.1:31415/v1"
+    freellm_model: str = "auto"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

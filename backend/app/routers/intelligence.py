@@ -242,14 +242,26 @@ def list_ai_providers(
     user: Annotated[AuthUser, Depends(require_admin)],
 ) -> dict:
     items = user_llm_keys.list_provider_status(user.user_id)
+    byok_rows = [i for i in items if i.get("byok") and i.get("configured")]
     active = user_llm_keys.load_active_key(user.user_id)
+    server = user_llm_keys.load_server_fallback_key()
+    source = "none"
+    if byok_rows and active and any(i["provider"] == active[0] for i in byok_rows):
+        source = "byok"
+    elif server and active and active[0] == server[0]:
+        source = "server_fallback"
+    elif active:
+        source = "byok"
     return {
         "items": items,
         "count": len(items),
         "active_provider": active[0] if active else None,
+        "key_source": source,
+        "server_fallback_provider": server[0] if server else None,
         "note": (
-            "La clé appartient à l’utilisateur / son org ; "
-            "FieldProof ne revend pas l’accès. Jamais renvoyée en clair."
+            "BYOK utilisateur prioritaire. Sans clé perso : fallback démo "
+            "Gemini → Groq → FreeLLM (variables Render). "
+            "Jamais renvoyée en clair ; FieldProof ne revend pas l’accès."
         ),
     }
 

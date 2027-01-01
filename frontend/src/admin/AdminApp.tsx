@@ -843,11 +843,14 @@ type AiProviderItem = {
   last4?: string | null
   validated_at?: string | null
   status: string
+  byok?: boolean
 }
 
 function AiKeysPage() {
   const [items, setItems] = useState<AiProviderItem[]>([])
   const [activeProvider, setActiveProvider] = useState<string | null>(null)
+  const [keySource, setKeySource] = useState<string>('none')
+  const [serverFallback, setServerFallback] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [provider, setProvider] = useState('groq')
   const [apiKey, setApiKey] = useState('')
@@ -858,10 +861,14 @@ function AiKeysPage() {
     const raw = (await apiGet('/api/v1/ai/providers')) as {
       items?: AiProviderItem[]
       active_provider?: string | null
+      key_source?: string
+      server_fallback_provider?: string | null
       note?: string
     }
-    setItems(raw.items ?? [])
+    setItems((raw.items ?? []).filter((i) => i.provider !== 'freellm'))
     setActiveProvider(raw.active_provider ?? null)
+    setKeySource(raw.key_source ?? 'none')
+    setServerFallback(raw.server_fallback_provider ?? null)
     setNote(raw.note ?? '')
   }
 
@@ -917,9 +924,15 @@ function AiKeysPage() {
         clair ni dans le navigateur.
       </p>
       {note && <p className="muted">{note}</p>}
-      {activeProvider && (
+      {keySource === 'server_fallback' && serverFallback && (
         <p className="message">
-          Provider actif pour les rapports : <b>{activeProvider}</b>
+          Démo : fallback serveur actif (<b>{serverFallback}</b>). En prod,
+          chaque org utilisera sa propre clé BYOK.
+        </p>
+      )}
+      {keySource === 'byok' && activeProvider && (
+        <p className="message">
+          Clé BYOK active pour les rapports : <b>{activeProvider}</b>
         </p>
       )}
       <div className="row form-row">
@@ -1106,6 +1119,7 @@ function ReportsPage({ organizationId }: { organizationId: string }) {
   const [busy, setBusy] = useState(false)
   const [hasLlmKey, setHasLlmKey] = useState<boolean | null>(null)
   const [activeProvider, setActiveProvider] = useState<string | null>(null)
+  const [keySource, setKeySource] = useState<string>('none')
 
   async function refreshList() {
     const res = await fetchList(
@@ -1129,11 +1143,14 @@ function ReportsPage({ organizationId }: { organizationId: string }) {
     void apiGet('/api/v1/ai/providers')
       .then((raw) => {
         const res = raw as {
-          items?: { configured?: boolean }[]
+          items?: { configured?: boolean; byok?: boolean }[]
           active_provider?: string | null
+          key_source?: string
         }
-        const configured = (res.items ?? []).some((i) => i.configured)
-        setHasLlmKey(configured)
+        const byok = (res.items ?? []).some((i) => i.byok && i.configured)
+        const source = res.key_source ?? 'none'
+        setKeySource(source)
+        setHasLlmKey(byok || source === 'server_fallback' || !!res.active_provider)
         setActiveProvider(res.active_provider ?? null)
       })
       .catch(() => setHasLlmKey(false))
@@ -1238,16 +1255,18 @@ function ReportsPage({ organizationId }: { organizationId: string }) {
         </p>
         {hasLlmKey === false && (
           <p className="message warn">
-            Ajoutez une clé Groq / Claude / Gemini dans l&apos;onglet{' '}
-            <b>IA / Clés</b> pour l&apos;enrichissement LLM. Sans clé, la
-            synthèse reste heuristique ; les graphiques restent disponibles.
+            Aucune clé LLM (BYOK ni fallback serveur). Synthèse heuristique ;
+            graphiques toujours disponibles. Onglet <b>IA / Clés</b> pour une
+            clé perso.
           </p>
         )}
         {hasLlmKey === true && (
           <p className="message">
-            Clé LLM active
-            {activeProvider ? ` (${activeProvider})` : ''} — enrichissement
-            narratif + graphiques indicateurs / finance.
+            LLM{' '}
+            {keySource === 'server_fallback'
+              ? `démo (${activeProvider ?? 'fallback'})`
+              : `BYOK${activeProvider ? ` (${activeProvider})` : ''}`}{' '}
+            — enrichissement narratif + graphiques indicateurs / finance.
           </p>
         )}
         <div className="row form-row">
