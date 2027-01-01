@@ -508,9 +508,20 @@ def run_assistant(
     query: str | None = None,
     project_id: str | None = None,
     convention_id: str | None = None,
+    user_id: str | None = None,
 ) -> dict:
     if assistant_key not in _RUNNERS:
         raise KeyError(assistant_key)
-    return _RUNNERS[assistant_key](
+    runner = _RUNNERS[assistant_key]
+    if assistant_key == "reporting_assistant":
+        return runner(
+            organization_id,
+            period_label,
+            query,
+            project_id,
+            convention_id,
+            user_id,
+        )
+    return runner(
         organization_id, period_label, query, project_id, convention_id
     )

@@ -187,16 +187,23 @@ def run_assistant(
         raise HTTPException(status_code=403, detail="Organization mismatch")
     if assistant_key not in assistants.ASSISTANTS:
         raise HTTPException(status_code=404, detail="Unknown assistant")
-    response = assistants.run_assistant(
-        assistant_key,
-        organization_id=user.organization_id,
-        period_label=payload.period_label,
-        query=payload.query,
-        project_id=str(payload.project_id) if payload.project_id else None,
-        convention_id=str(payload.convention_id)
-        if payload.convention_id
-        else None,
-    )
+    try:
+        response = assistants.run_assistant(
+            assistant_key,
+            organization_id=user.organization_id,
+            period_label=payload.period_label,
+            query=payload.query,
+            project_id=str(payload.project_id) if payload.project_id else None,
+            convention_id=str(payload.convention_id)
+            if payload.convention_id
+            else None,
+            user_id=user.user_id,
+        )
+    except Exception as exc:  # noqa: BLE001 — surface actionable error to UI
+        raise HTTPException(
+            status_code=500,
+            detail=f"Assistant échoué: {exc}",
+        ) from exc
     rid = str(uuid4())
     db.execute(
         """
