@@ -394,10 +394,20 @@ def execution_overview(
     planned = db.fetch_one(planned_sql, money_params)
     planned_v = float(planned["planned"]) if planned else 0
     paid_v = float(pay["paid"]) if pay else 0
+    # Called by AdminApp FinancePage (overview.currency).
+    cur_row = db.fetch_one(
+        """
+        SELECT currency FROM budgets
+        WHERE organization_id = :org
+        ORDER BY year DESC LIMIT 1
+        """,
+        {"org": user.organization_id},
+    )
     return {
         "activities_count": activities,
         "budget_planned": planned_v,
         "payments_paid": paid_v,
+        "currency": str((cur_row or {}).get("currency") or "EUR"),
         "financial_execution_pct": (paid_v / planned_v * 100) if planned_v else None,
         "note": (
             "Comparaison indicative. Un écart finance > physique n'implique pas "
