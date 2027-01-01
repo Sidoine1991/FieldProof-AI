@@ -343,6 +343,11 @@ def run_reporting_assistant(
     )
     if query:
         answer += f" Question : {query}"
+    ai_mode = str(draft.get("ai_mode") or "heuristic")
+    ai_provider = draft.get("ai_provider")
+    conf = 0.62 if citations else 0.4
+    if ai_mode == "llm":
+        conf = min(0.78 if citations else 0.55, 0.9)
     packed = _pack(
         "reporting_assistant",
         period_label,
@@ -353,16 +358,22 @@ def run_reporting_assistant(
             "Citations heuristiques — vérifier chaque ref_id",
             "Sections à éditer manuellement avant diffusion bailleur",
         ],
-        0.62 if citations else 0.4,
+        conf,
         {
             **m,
             "reports_draft": n_draft,
             "citations_count": len(citations),
+            "ai_mode": ai_mode,
+            "ai_provider": ai_provider,
+            "llm_candidates": [p for p, _ in llm_cands],
         },
+        mode=ai_mode,
+        ai_provider=str(ai_provider) if ai_provider else None,
     )
     packed["citations"] = citations
     packed["draft_sections"] = draft.get("sections") or []
     packed["ai_summary"] = draft.get("ai_summary")
+    packed["charts"] = draft.get("charts") or []
     return packed
 
 
