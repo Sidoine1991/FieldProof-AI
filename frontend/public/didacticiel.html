@@ -3,173 +3,409 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FieldProof AI — Didacticiel A → Z</title>
-  <!--
-    Caller: Vite sert /public → http://127.0.0.1:5173/didacticiel.html
-    No prior didacticiel.html. Embeds teaser MP4 + chapitres interactifs.
-    User: « voici la video teaser… continu ladidactel aussi »
-  -->
+  <meta name="theme-color" content="#0c221b" />
+  <link rel="icon" type="image/png" href="/fieldproof_ai_logo.png" />
+  <title>FieldProof AI — Didacticiel interactif A → Z</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #f3efe6;
-      --ink: #1c2a22;
-      --muted: #5c6b62;
-      --panel: #fffdf8;
-      --accent: #2f6b4f;
-      --accent-2: #c45c26;
-      --line: #d9d0c0;
-      --shadow: 0 18px 50px rgba(28, 42, 34, 0.12);
+      --forest-950: #0c221b;
+      --forest-900: #113026;
+      --soil: #163b2f;
+      --leaf: #266b52;
+      --leaf-soft: #e6f2ec;
+      --clay: #c45c26;
+      --clay-soft: #fdf0e8;
+      --slate-blue: #275d7d;
+      --slate-blue-soft: #e9f2f7;
+      --bg: #f3f6f4;
+      --paper: #f7faf8;
+      --surface: #ffffff;
+      --line: #d9e2dc;
+      --line-strong: #c2d0c7;
+      --ink: #12231c;
+      --ink-soft: #3a4f46;
+      --muted: #60726a;
+      --shadow-sm: 0 4px 14px rgba(12, 34, 27, 0.07);
+      --shadow-md: 0 18px 46px rgba(12, 34, 27, 0.12);
+      --font-display: 'Fraunces', Georgia, serif;
+      --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: "DM Sans", system-ui, sans-serif;
+      font-family: var(--font-ui);
+      font-size: 14px;
+      line-height: 1.55;
       color: var(--ink);
       background:
-        radial-gradient(ellipse 80% 50% at 10% -10%, #dce8df, transparent),
-        radial-gradient(ellipse 60% 40% at 100% 0%, #f0e0d4, transparent),
+        radial-gradient(circle at 12% 0%, rgba(38, 107, 82, 0.08), transparent 40%),
+        radial-gradient(circle at 92% 6%, rgba(196, 92, 38, 0.07), transparent 36%),
         var(--bg);
       min-height: 100vh;
     }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: #edf3ef;
+      color: var(--soil);
+      padding: 2px 6px;
+      border-radius: 5px;
+      overflow-wrap: anywhere;
+    }
+
     header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      padding: 1rem 1.5rem;
-      border-bottom: 1px solid var(--line);
-      background: rgba(255, 253, 248, 0.85);
-      backdrop-filter: blur(8px);
-      position: sticky;
-      top: 0;
-      z-index: 10;
+      padding: 0.85rem 1.5rem;
+      background: linear-gradient(135deg, var(--forest-950), var(--forest-900));
+      color: #fff;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: var(--shadow-sm);
     }
-    .brand { display: flex; align-items: center; gap: 0.75rem; }
-    .logo {
-      width: 40px; height: 40px; border-radius: 10px;
-      background: var(--accent); color: #fff;
-      display: grid; place-items: center; font-weight: 700;
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
     }
-    .brand b { display: block; font-family: Fraunces, Georgia, serif; font-size: 1.15rem; }
-    .brand small { color: var(--muted); }
-    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .brand img {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      object-fit: contain;
+      background: #0a0a0a;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.16);
+    }
+    .brand b {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      line-height: 1.15;
+    }
+    .brand small {
+      display: block;
+      font-size: 11px;
+      color: #9dc0af;
+      letter-spacing: 0.03em;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
     button, .btn {
-      appearance: none; border: 1px solid var(--line); background: var(--panel);
-      color: var(--ink); border-radius: 999px; padding: 0.55rem 1rem;
-      font: inherit; cursor: pointer; text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0.55rem 1rem;
+      border-radius: 9px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
     }
-    button.primary, .btn.primary {
-      background: var(--accent); color: #fff; border-color: var(--accent);
+    button:hover:not(:disabled), .btn:hover {
+      background: var(--leaf-soft);
+      border-color: var(--leaf);
     }
+    button:active:not(:disabled) { transform: translateY(1px); }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    button.primary, .btn.primary {
+      background: var(--clay);
+      border-color: var(--clay);
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled), .btn.primary:hover {
+      background: #aa4b19;
+      border-color: #aa4b19;
+    }
+    button.forest {
+      background: var(--soil);
+      border-color: var(--soil);
+      color: #fff;
+    }
+    button.forest:hover:not(:disabled) {
+      background: var(--forest-950);
+    }
+    header .btn {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+    header .btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
     main {
-      max-width: 1100px;
+      max-width: 1200px;
       margin: 0 auto;
-      padding: 1.5rem;
+      padding: 1.5rem 1.25rem 3rem;
       display: grid;
       gap: 1.25rem;
     }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow-sm);
+      padding: 1.4rem 1.5rem;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--clay);
+      background: var(--clay-soft);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 0.5rem;
+    }
+    .eyebrow--leaf {
+      color: var(--leaf);
+      background: var(--leaf-soft);
+    }
+
+    h1, h2 {
+      font-family: var(--font-display);
+      font-weight: 700;
+      color: var(--forest-950);
+      margin: 0 0 0.5rem;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    h1 { font-size: clamp(1.6rem, 3vw, 2.25rem); }
+    h2 { font-size: 1.35rem; }
+    .muted { color: var(--muted); }
+
     .hero {
       display: grid;
-      grid-template-columns: 1.3fr 1fr;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
       gap: 1.25rem;
       align-items: stretch;
     }
-    @media (max-width: 900px) {
-      .hero { grid-template-columns: 1fr; }
+    .hero > *, .layout > * {
+      min-width: 0;
     }
-    .panel {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      box-shadow: var(--shadow);
-      padding: 1.25rem;
-    }
-    h1, h2 {
-      font-family: Fraunces, Georgia, serif;
-      font-weight: 700;
-      margin: 0 0 0.5rem;
-      line-height: 1.15;
-    }
-    h1 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
-    .muted { color: var(--muted); line-height: 1.5; }
     video {
       width: 100%;
-      border-radius: 14px;
-      background: #111;
+      border-radius: 12px;
+      background: #0a1410;
       border: 1px solid var(--line);
       aspect-ratio: 16 / 9;
+      margin-top: 0.65rem;
     }
-    .badge {
-      display: inline-block;
-      font-size: 0.75rem;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: var(--accent-2);
-      font-weight: 700;
-      margin-bottom: 0.35rem;
+
+    .continuum {
+      display: grid;
+      gap: 0.65rem;
+      margin: 0.85rem 0 1rem;
+    }
+    .cont-row {
+      padding: 0.7rem 0.85rem;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      border-left: 3px solid var(--leaf);
+    }
+    .cont-row--coop { border-left-color: var(--clay); }
+    .cont-row--intl { border-left-color: var(--slate-blue); }
+    .cont-row b { display: block; font-size: 13px; color: var(--forest-950); }
+    .cont-row span { font-size: 12px; color: var(--ink-soft); }
+
+    .rule-box {
+      padding: 0.8rem 1rem;
+      border-radius: 10px;
+      background: #f2f8f5;
+      border: 1px solid #c5dfd1;
+      font-size: 12.5px;
+      color: var(--ink-soft);
+    }
+    .demo-creds {
+      margin-top: 0.9rem;
+      padding: 0.75rem 0.95rem;
+      border-radius: 10px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      font-size: 12.5px;
+    }
+    .demo-creds div { margin-top: 4px; }
+
+    /* Interactive Tutorial Layout */
+    .tutorial-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 0.75rem;
+    }
+    .kbd-hint {
+      font-size: 12px;
+      color: var(--muted);
     }
     .layout {
       display: grid;
-      grid-template-columns: 280px 1fr;
-      gap: 1rem;
+      grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+      gap: 1.25rem;
+      margin-top: 1.1rem;
     }
-    @media (max-width: 900px) {
-      .layout { grid-template-columns: 1fr; }
-    }
+
     .chapters {
       list-style: none;
       margin: 0;
       padding: 0;
       display: grid;
-      gap: 0.35rem;
-      max-height: 70vh;
-      overflow: auto;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px;
+      max-height: 74vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-right: 4px;
+    }
+    .chapters li {
+      min-width: 0;
+      max-width: 100%;
     }
     .chapters button {
       width: 100%;
+      min-width: 0;
+      justify-content: flex-start;
       text-align: left;
-      border-radius: 12px;
-      padding: 0.7rem 0.85rem;
+      padding: 0.65rem 0.8rem;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-soft);
+      font-weight: 500;
+      gap: 10px;
+    }
+    .chapters button:hover {
+      background: var(--paper);
+      border-color: var(--line);
     }
     .chapters button.active {
-      background: #e7f0ea;
-      border-color: var(--accent);
-      color: var(--accent);
-      font-weight: 600;
+      background: var(--soil);
+      border-color: var(--soil);
+      color: #fff;
+      font-weight: 700;
     }
-    .chapters button span {
+    .ch-num {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: #e7eeea;
+      color: var(--soil);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .chapters button.active .ch-num {
+      background: var(--clay);
+      color: #fff;
+    }
+    .ch-meta {
+      flex: 1;
+      min-width: 0;
+    }
+    .ch-meta b {
       display: block;
-      font-size: 0.75rem;
-      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ch-meta small {
+      display: block;
+      font-size: 11px;
+      opacity: 0.78;
       font-weight: 400;
     }
-    .stage { min-height: 420px; display: grid; gap: 1rem; }
-    .visual {
-      border-radius: 14px;
-      border: 1px dashed var(--line);
-      background: linear-gradient(145deg, #eef5f0, #faf6f0);
-      padding: 1.25rem;
-      min-height: 180px;
+
+    .stage {
+      display: grid;
+      gap: 1rem;
+      align-content: start;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 1.35rem;
+      background: var(--paper);
     }
-    .visual .chain {
+    .stage-visual {
+      min-width: 0;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .stage-visual img {
+      display: block;
+      width: 100%;
+      height: 230px;
+      object-fit: cover;
+    }
+    .stage-chain {
+      padding: 0.9rem 1rem;
       display: flex;
       flex-wrap: wrap;
-      gap: 0.4rem;
+      gap: 0.45rem;
       align-items: center;
-      margin-top: 1rem;
+      background: linear-gradient(180deg, #ffffff 0%, #f3f8f5 100%);
     }
-    .visual .chip {
-      background: #fff;
-      border: 1px solid var(--line);
+    .chip {
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
       border-radius: 999px;
-      padding: 0.35rem 0.7rem;
-      font-size: 0.85rem;
+      padding: 0.3rem 0.75rem;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--soil);
     }
-    .visual .arrow { color: var(--accent); font-weight: 700; }
+    .arrow {
+      color: var(--clay);
+      font-weight: 800;
+    }
+    .stage-tip {
+      margin: 0;
+      padding: 0.75rem 0.95rem;
+      border-left: 3px solid var(--clay);
+      border-radius: 0 8px 8px 0;
+      background: var(--clay-soft);
+      font-size: 12.5px;
+      color: var(--ink);
+    }
     .controls {
       display: flex;
       flex-wrap: wrap;
@@ -177,45 +413,50 @@
       align-items: center;
     }
     .progress {
-      height: 6px;
-      background: #e8e1d4;
+      height: 7px;
+      background: #dfe8e2;
       border-radius: 999px;
       overflow: hidden;
-      margin-top: 0.75rem;
     }
     .progress > i {
       display: block;
       height: 100%;
-      background: var(--accent);
       width: 0%;
+      background: linear-gradient(90deg, var(--leaf), var(--clay));
       transition: width 0.25s ease;
     }
-    .note {
-      font-size: 0.9rem;
-      background: #fff7ef;
-      border: 1px solid #efd7c0;
-      border-radius: 12px;
-      padding: 0.85rem 1rem;
-    }
+
     footer {
       text-align: center;
       color: var(--muted);
-      padding: 1rem 1.5rem 2rem;
-      font-size: 0.9rem;
+      padding: 0.5rem 1.25rem 2.25rem;
+      font-size: 12px;
+    }
+
+    @media (max-width: 960px) {
+      .hero, .layout { grid-template-columns: minmax(0, 1fr); }
+      .chapters { max-height: 260px; }
+      .stage-visual img { height: 185px; }
+    }
+    @media (max-width: 600px) {
+      header { padding: 0.75rem 1rem; }
+      main { padding: 1rem 0.75rem 2.25rem; }
+      .panel { padding: 1.05rem 1rem; }
+      .stage { padding: 1rem; }
     }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
-      <div class="logo">FP</div>
+      <img src="/fieldproof_ai_logo.png" alt="FieldProof AI" width="40" height="40" />
       <div>
         <b>FieldProof AI</b>
-        <small>Didacticiel A → Z · v0.7</small>
+        <small>Didacticiel interactif A → Z · v1.0 RC</small>
       </div>
     </div>
     <div class="actions">
-      <a class="btn" href="/">Ouvrir l’app</a>
+      <a class="btn" href="/">← Retour à l’app</a>
       <button type="button" id="btnSpeakToggle" class="primary">Voix ON</button>
     </div>
   </header>
@@ -223,11 +464,11 @@
   <main>
     <section class="hero">
       <div class="panel">
-        <div class="badge">Teaser vidéo (produit)</div>
-        <h1>Du terrain au rapport</h1>
-        <p class="muted">
-          Voici le teaser que tu as généré. Ce n’est <b>pas</b> encore la vidéo
-          complète — en dessous, le didacticiel pas-à-pas continue (avec voix).
+        <span class="eyebrow">Teaser vidéo</span>
+        <h1>De la collecte terrain à la preuve auditable</h1>
+        <p class="muted" style="margin:0;">
+          Aperçu rapide du parcours FieldProof AI. Utilisez ensuite le guide
+          interactif ci-dessous pour maîtriser chaque module pas à pas (avec narration vocale optionnelle).
         </p>
         <video
           controls
@@ -237,187 +478,268 @@
         >
           Votre navigateur ne lit pas la vidéo.
         </video>
-        <p class="muted" style="margin-top:0.75rem">
-          Source repo :
-          <code>fieldproof_ai_didacticiel_teaser.mp4</code>
-        </p>
       </div>
+
       <div class="panel">
-        <div class="badge">Rappel produit</div>
-        <h2>Comment ça marche</h2>
-        <p class="muted">
-          <b>Terrain</b> collecte (offline) → <b>Sync</b> → <b>Admin</b> valide
-          les preuves, suit budget / indicateurs, publie les rapports.
-        </p>
-        <div class="note">
-          <b>Règle d’or :</b> l’IA propose — elle <em>ne valide jamais</em> une
-          preuve. La validation est humaine (S&amp;E).
+        <span class="eyebrow eyebrow--leaf">Continuum complet</span>
+        <h2>Une plateforme, trois échelles</h2>
+        <div class="continuum">
+          <div class="cont-row cont-row--coop">
+            <b>1. Coopératives &amp; terrain (toutes filières)</b>
+            <span>Collecte hors ligne, photos horodatées, GPS et présences sans réseau.</span>
+          </div>
+          <div class="cont-row">
+            <b>2. UGP, ONG &amp; programmes nationaux</b>
+            <span>Cadre logique, PTBA, budgets analytiques et Plan de Passation de Marchés (PPM).</span>
+          </div>
+          <div class="cont-row cont-row--intl">
+            <b>3. Bailleurs &amp; organisations internationales</b>
+            <span>Preuves scellées SHA-256, ANO, livrables, RBAC et journal d’audit exportable.</span>
+          </div>
         </div>
-        <p class="muted" style="margin-top:1rem">
-          Compte démo :<br />
-          <code>admin@demo.fieldproof.local</code><br />
-          <code>demo-admin-change-me</code>
-        </p>
-        <p class="muted">
-          App : <a href="/">http://127.0.0.1:5173/</a>
-        </p>
+        <div class="rule-box">
+          <strong>Règle d’or :</strong> l’IA assiste et cite ses sources — elle
+          <em>ne valide jamais</em> une preuve ni un rapport à la place d’un humain.
+        </div>
+        <div class="demo-creds">
+          <strong>Compte de démonstration</strong>
+          <div>Email : <code>admin@demo.fieldproof.local</code></div>
+          <div>Mot de passe : <code>demo-admin-change-me</code></div>
+        </div>
       </div>
     </section>
 
     <section class="panel">
-      <div class="badge">Didacticiel interactif</div>
-      <h2>Parcours A → Z (suite du teaser)</h2>
-      <p class="muted">
-        Lance <b>Lecture auto</b> : chaque chapitre s’affiche et est lu à voix
-        haute. Ou clique un chapitre.
-      </p>
-      <div class="layout" style="margin-top:1rem">
-        <nav aria-label="Chapitres">
+      <div class="tutorial-head">
+        <div>
+          <span class="eyebrow eyebrow--leaf">Parcours guidé</span>
+          <h2 style="margin-bottom:0.2rem;">13 chapitres pour tout maîtriser</h2>
+          <p class="muted" style="margin:0;">
+            Lancez <b>Lecture auto</b> pour enchaîner les chapitres à voix haute, ou naviguez librement.
+          </p>
+        </div>
+        <div class="kbd-hint">Astuce : flèches <code>←</code> / <code>→</code> au clavier · <code>Ctrl+K</code> dans l’app</div>
+      </div>
+
+      <div class="layout">
+        <nav aria-label="Chapitres du didacticiel">
           <ol class="chapters" id="chapterList"></ol>
         </nav>
+
         <div class="stage">
           <div>
-            <div class="badge" id="chapterBadge">Chapitre 0</div>
-            <h2 id="chapterTitle">Intro</h2>
-            <p class="muted" id="chapterBody"></p>
+            <span class="eyebrow" id="chapterBadge">Chapitre 0 / 12</span>
+            <h2 id="chapterTitle" style="font-size:1.55rem;">Introduction</h2>
+            <p class="muted" id="chapterBody" style="margin:0.25rem 0 0;"></p>
           </div>
-          <div class="visual" id="chapterVisual" aria-hidden="true"></div>
+
+          <div class="stage-visual">
+            <img id="chapterImg" src="/hero/field_tablet.jpg" alt="" />
+            <div class="stage-chain" id="chapterVisual" aria-hidden="true"></div>
+          </div>
+
+          <p class="stage-tip" id="chapterTip"></p>
+
           <div class="controls">
-            <button type="button" id="btnPrev">Précédent</button>
+            <button type="button" id="btnPrev">← Précédent</button>
             <button type="button" id="btnPlay" class="primary">Lecture auto</button>
-            <button type="button" id="btnNext">Suivant</button>
+            <button type="button" id="btnNext" class="forest">Suivant →</button>
             <button type="button" id="btnStop">Stop voix</button>
+            <a class="btn" href="/">Ouvrir l’application</a>
           </div>
-          <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+
+          <div class="progress" aria-label="Progression du didacticiel">
+            <i id="progressBar"></i>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
   <footer>
-    FieldProof AI · Teaser MP4 + chapitres interactifs · Vidéo longue :
-    <code>docs/PROMPT_VIDEO_DIDACTICIEL_MINIMAX.md</code>
+    FieldProof AI 1.0 RC · Traçabilité SHA-256 · Isolation multi-tenant · Validation humaine obligatoire · Coopératives → National → Bailleurs
   </footer>
 
   <script>
     const CHAPTERS = [
       {
         id: 0,
-        title: "Intro — Terrain et Admin",
+        group: "Découverte",
+        title: "Vue d’ensemble & continuum",
+        img: "/hero/field_tablet.jpg",
         speak:
-          "FieldProof AI relie le terrain et le siège. L’agent collecte même sans réseau. Le S et E contrôle, valide les preuves, suit le budget et produit les rapports.",
+          "Bienvenue dans FieldProof AI. La plateforme relie la collecte hors ligne des coopératives agricoles, le pilotage des programmes nationaux et la redevabilité exigée par les bailleurs internationaux.",
         body:
-          "Deux modes après login : <b>Terrain</b> (collecte offline) et <b>Admin</b> (pilotage HQ). Bascule en haut de l’écran.",
-        visual: ["Terrain", "Sync", "Admin / S&E", "Rapport"],
+          "FieldProof AI couvre toute la chaîne <b>Prévu → Réalisé → Vérifié → Rapporté</b>. Deux espaces complémentaires : <b>Terrain</b> (agents hors ligne) et <b>Admin HQ</b> (coordination, S&amp;E, finances, marchés et audit).",
+        tip: "Utilisez la barre latérale sombre pour basculer entre Terrain et Admin HQ, et Ctrl+K pour sauter instantanément vers n’importe quel module.",
+        visual: ["Coopérative", "UGP / National", "Bailleur", "Audit"],
       },
       {
         id: 1,
-        title: "Connexion",
+        group: "Démarrage",
+        title: "Connexion & isolation par organisation",
+        img: "/hero/admin_dashboard.jpg",
         speak:
-          "Ouvrez l’application sur le port 5173. Connectez-vous avec le compte démo. Ensuite choisissez Terrain ou Admin.",
+          "Chaque utilisateur se connecte avec un jeton JWT signé. Toutes les données sont strictement cloisonnées par organisation, de la petite coopérative au grand programme multi-bailleurs.",
         body:
-          "Email : <code>admin@demo.fieldproof.local</code><br/>Mot de passe : <code>demo-admin-change-me</code>",
-        visual: ["Login", "Session JWT", "Org démo"],
+          "Authentification sécurisée (JWT <code>iss / aud / exp</code>, mots de passe bcrypt, limitation du nombre de tentatives). Comptes disponibles : <code>admin@demo.fieldproof.local</code> / <code>demo-admin-change-me</code>.",
+        tip: "Un agent terrain ne voit que son espace de collecte ; l’Admin HQ gère le pilotage, les marchés et le journal d’audit.",
+        visual: ["Connexion", "JWT signé", "Isolation tenant", "Rôles RBAC"],
       },
       {
         id: 2,
-        title: "Terrain — Collecter",
+        group: "Terrain",
+        title: "Collecte terrain hors ligne",
+        img: "/hero/field_devices.jpg",
         speak:
-          "En mode Terrain, sélectionnez d’abord une activité P T B A, obligatoire. Saisissez le titre, activez le GPS, joignez une photo. Enregistrez sur l’appareil.",
+          "En espace Terrain, l’agent sélectionne obligatoirement une activité du P T B A, saisit le titre, capture la position GPS et joint une photo preuve. Tout est enregistré localement même sans réseau.",
         body:
-          "Champs clés : <b>Activité PTBA</b> (obligatoire) · Titre · Description · GPS · Photo preuve. Stockage local Dexie, statut <code>pending</code>.",
-        visual: ["PTBA", "GPS", "Photo", "Local Dexie"],
+          "Champs clés : <b>Activité PTBA</b> (obligatoire) · Titre · Description · GPS · Photo justificative. Le fichier reçoit une <b>empreinte SHA-256</b> pour garantir qu’il n’a pas été altéré après coup.",
+        tip: "Aucune donnée n’est perdue en zone blanche : les saisies restent dans le stockage local IndexedDB (Dexie) avec le statut pending.",
+        visual: ["Activité PTBA", "GPS", "Photo + SHA-256", "Offline Dexie"],
       },
       {
         id: 3,
-        title: "Synchroniser",
+        group: "Terrain",
+        title: "Synchronisation sécurisée",
+        img: "/hero/field_tablet.jpg",
         speak:
-          "Hors ligne, tout reste sur l’appareil. Dès que le réseau revient, appuyez sur Synchroniser. Les activités et preuves montent vers le serveur.",
+          "Dès que la connexion revient, un clic sur Synchroniser envoie les activités et les preuves vers le serveur. Une preuve synchronisée reste en attente jusqu’à sa validation humaine.",
         body:
-          "Bouton <b>Synchroniser</b>. Sans PTBA valide, la sync échoue. Une preuve sync n’est toujours pas « validée ».",
-        visual: ["Offline", "Synchroniser", "Serveur"],
+          "Le bouton <b>Synchroniser</b> transmet le lot de façon idempotente (<code>operation_id</code> unique) : impossible de créer un doublon même si le réseau coupe en plein envoi.",
+        tip: "Collectée → Synchronisée → Validée (humain). La synchronisation ne vaut jamais validation S&amp;E.",
+        visual: ["Hors ligne", "Synchroniser", "Anti-doublon", "En attente S&E"],
       },
       {
         id: 4,
-        title: "Admin — Tableau de bord",
+        group: "Admin HQ",
+        title: "Tableau de bord & pilotage",
+        img: "/hero/admin_dashboard.jpg",
         speak:
-          "Passez en mode Admin. Le tableau de bord montre les activités synchronisées et les preuves en attente de revue.",
+          "Dans Admin HQ, le tableau de bord consolide en temps réel les activités synchronisées, le statut des preuves, les indicateurs avec codes couleur, le budget et la galerie de justificatifs.",
         body:
-          "KPI : activités sync, preuves en revue / validées, projets, PTBA, indicateurs, brouillons de rapports.",
-        visual: ["Dashboard", "KPI", "Activités récentes"],
+          "Retrouvez les <b>KPI clés</b>, les graphiques (<i>Preuves par statut</i>, <i>Indicateurs réalisé / cible</i>, <i>Activités par mois</i>, <i>Finance</i>), le bandeau continuum et la galerie photo sécurisée.",
+        tip: "L’onglet Pilotage org complète cette vue avec le calendrier des livrables bailleurs et les retours communautaires.",
+        visual: ["KPI 3×3", "Indicateurs RAG", "Finance", "Preuves récentes"],
       },
       {
         id: 5,
-        title: "Revue des preuves",
+        group: "Qualité S&E",
+        title: "Revue humaine des preuves",
+        img: "/hero/evidence_review.jpg",
         speak:
-          "Ouvrez Revue preuves. Validez ou rejetez chaque photo. Important : l’intelligence artificielle ne valide jamais une preuve. Seul le S et E décide.",
+          "L’équipe suivi-évaluation examine chaque pièce justificative dans Revue des preuves. Elle peut valider, rejeter ou demander un complément. Chaque décision est journalisée.",
         body:
-          "Actions : <b>Valider</b> · <b>Rejeter</b> · <b>Info</b>. Chaîne : collectée → synchronisée → validée (humain).",
-        visual: ["File preuves", "Valider", "Humain"],
+          "Actions possibles : <b>Valider</b> · <b>Demander info</b> · <b>Rejeter</b>. L’app repère automatiquement les empreintes identiques (<code>duplicate_suspect</code>) pour éviter les pièces réutilisées.",
+        tip: "Conformément aux principes de gouvernance de l’IA de l’OCDE, la validation reste toujours une décision humaine tracée.",
+        visual: ["File de revue", "Contrôle doublon", "Décision humaine", "Journal d’audit"],
       },
       {
         id: 6,
-        title: "Bénéficiaires & indicateurs",
+        group: "Opérations",
+        title: "Bénéficiaires, présences & imports",
+        img: "/hero/planning_gantt.jpg",
         speak:
-          "Les bénéficiaires et présences alimentent le suivi. Dans Suivi indicateurs, recalculez les valeurs à partir des présences et des activités.",
+          "Enregistrez les bénéficiaires et leurs présences aux formations ou ateliers. Vous pouvez aussi importer en masse vos PTBA, budgets et indicateurs via les fichiers CSV ou Excel.",
         body:
-          "Onglets <b>Bénéficiaires</b> et <b>Suivi indicateurs</b> · bouton <b>Recalculer indicateurs</b> (source computed).",
-        visual: ["Bénéficiaires", "Présences", "Recalcul"],
+          "Les onglets <b>Bénéficiaires</b> et <b>Imports CSV / Excel</b> structurent les données de base et permettent de corriger ou supprimer une ligne avec traçabilité.",
+        tip: "Les données de démonstration sont synthétiques : aucune liste nominative réelle n’est incluse dans le dépôt.",
+        visual: ["Bénéficiaires", "Présences", "Imports CSV", "Correction"],
       },
       {
         id: 7,
-        title: "Budget analytique",
+        group: "Finances",
+        title: "Budget analytique (prévu → engagé → payé)",
+        img: "/hero/budget_overview.png",
         speak:
-          "L’onglet Budget montre la finance analytique : prévu, engagé, payé. Ce n’est pas une comptabilité générale.",
+          "L’onglet Budget suit l’exécution opérationnelle étape par étape : montant prévu, engagé, dépensé et payé, rapprochés du PTBA et des activités terrain.",
         body:
-          "Cycle <b>prévu → engagé → dépensé → payé</b>, lié aux lignes / PTBA. Lecture de pilotage, pas d’ERP.",
-        visual: ["Prévu", "Engagé", "Payé"],
+          "Complète votre logiciel comptable sans le remplacer. Permet de repérer immédiatement les écarts entre <b>avancement physique</b> et <b>consommation financière</b>.",
+        tip: "Chaque ligne budgétaire peut être ajustée ou rapprochée de vos pièces justificatives avant le rapport financier bailleur.",
+        visual: ["Prévu", "Engagé", "Dépensé", "Payé"],
       },
       {
         id: 8,
-        title: "Rapports & workflow",
+        group: "Finances & Marchés",
+        title: "Passation de marchés (PPM & ANO)",
+        img: "/hero/planning_gantt.jpg",
         speak:
-          "Générez un brouillon de rapport avec aide I A. Puis soumettez en revue, approuvez, publiez. Chaque étape est tracée.",
+          "Nouveau module clé : le Plan de Passation de Marchés. Il gère toutes les méthodes, de la demande de cotation coopérative jusqu’à l’appel d’offres ouvert international, avec suivi des avis de non-objection du bailleur.",
         body:
-          "Flux : <code>draft → in_review → approved → published</code>. Journal <code>report_approvals</code>.",
-        visual: ["Brouillon", "Revue", "Approuver", "Publier"],
+          "Méthodes couvertes : <code>DC</code> · <code>CF</code> · <code>AOR</code> · <code>AOO</code> · <code>AMI</code> · <code>DP</code> · <code>GG</code> (gré à gré justifié). Suivi des <b>ANO bailleurs</b>, économies réalisées, retards et <b>export CSV</b>.",
+        tip: "Cliquez sur « Référentiel méthodes » dans la page pour afficher la grille complète des procédures nationales et internationales.",
+        visual: ["PPM", "DC / CF / AOO / DP", "ANO bailleur", "Export CSV"],
       },
       {
         id: 9,
-        title: "Alertes & 5 assistants IA",
+        group: "S&E & Reporting",
+        title: "Indicateurs, documents & rapports bailleurs",
+        img: "/hero/reports_capitalization.jpg",
         speak:
-          "Lancez un scan d’alertes. Puis utilisez les cinq assistants. Chaque réponse affiche sources, période, limites et confiance — jamais un fait absolu.",
+          "Recalculez vos indicateurs à partir des données terrain, téléchargez vos modèles et procédures, puis générez des brouillons de rapports trimestriels ou annuels avec citations des sources.",
         body:
-          "Assistants : Project Analyst · Reporting · Risk · Data Quality · Recommendation. Journal <code>ai_runs</code>.",
-        visual: ["Scan alertes", "Sources", "Confiance", "Disclaimer"],
+          "Cycle de validation strict : <code>draft → in_review → approved → published</code>. Chaque transition de statut est enregistrée dans <code>report_approvals</code>.",
+        tip: "Avant de soumettre un livrable au bailleur, vérifiez la checklist des pièces requises dans Pilotage org.",
+        visual: ["Indicateurs", "Brouillon IA", "Revue & Approbation", "Publication"],
       },
       {
         id: 10,
-        title: "Conclusion",
+        group: "Intelligence IA",
+        title: "Alertes, 5 assistants IA & clés BYOK",
+        img: "/hero/admin_dashboard.jpg",
         speak:
-          "En résumé : collecter sur le terrain, synchroniser, valider les preuves, suivre résultats et budget, publier le rapport.",
+          "Lancez un scan d’alertes pour détecter les retards ou incohérences, puis interrogez les cinq assistants I A. Vos clés API personnelles sont chiffrées au repos avant stockage.",
         body:
-          "Pour la <b>vidéo longue</b> : enchaîner les chapitres Minimax après ce teaser (<code>docs/PROMPT_VIDEO_DIDACTICIEL_MINIMAX.md</code>).",
-        visual: ["Terrain", "Sync", "Revue", "Budget", "Rapport"],
+          "5 assistants : <b>Project Analyst</b>, <b>Reporting</b>, <b>Risk</b>, <b>Data Quality</b> et <b>Recommendation</b>. Chaque réponse affiche ses <b>sources</b>, sa période, son niveau de confiance et ses limites.",
+        tip: "Dans « IA & Clés BYOK », connectez vos clés Groq, Gemini ou Claude : aucune donnée n’est revendue ni utilisée pour réentraîner des modèles tiers.",
+        visual: ["Alertes", "5 Assistants IA", "Sources citées", "Clés chiffrées"],
+      },
+      {
+        id: 11,
+        group: "Confiance & Conformité",
+        title: "Audit, Sécurité, Vie privée & RBAC",
+        img: "/hero/evidence_review.jpg",
+        speak:
+          "L’espace Audit et Sécurité offre une transparence totale aux dirigeants et bailleurs : posture de sécurité en temps réel, engagements de vie privée, matrice des habilitations R B A C et journal d’audit exportable.",
+        body:
+          "Contrôlez en un coup d’œil : couverture <b>SHA-256</b>, doublons suspects, comptes vérifiés, en-têtes OWASP, <b>matrice RBAC</b> et historique immuable de chaque action (<b>export CSV</b> instantané).",
+        tip: "Idéal lors d’une mission d’audit financier, technique ou de conformité bailleur : chaque création, revue ou export est horodaté et attribué.",
+        visual: ["Posture sécurité", "Vie privée", "Matrice RBAC", "Audit CSV"],
+      },
+      {
+        id: 12,
+        group: "Conclusion",
+        title: "Prêt pour la production",
+        img: "/hero/reports_capitalization.jpg",
+        speak:
+          "Vous maîtrisez maintenant l’ensemble de FieldProof AI. Collectez sur le terrain, synchronisez, validez les preuves, pilotez budgets et marchés, et présentez un journal d’audit irréprochable.",
+        body:
+          "Cliquez sur <b>Ouvrir l’application</b> pour explorer les données de démonstration ou utilisez <code>Ctrl+K</code> une fois connecté pour naviguer entre tous les modules.",
+        tip: "Bon pilotage ! Des coopératives locales jusqu’aux bailleurs internationaux, chaque engagement devient vérifiable.",
+        visual: ["Terrain", "Sync", "Preuves", "PPM", "Audit"],
       },
     ];
 
     let index = 0;
     let speakOn = true;
     let autoPlaying = false;
+
     const list = document.getElementById("chapterList");
     const titleEl = document.getElementById("chapterTitle");
     const bodyEl = document.getElementById("chapterBody");
     const badgeEl = document.getElementById("chapterBadge");
     const visualEl = document.getElementById("chapterVisual");
+    const imgEl = document.getElementById("chapterImg");
+    const tipEl = document.getElementById("chapterTip");
     const progressBar = document.getElementById("progressBar");
 
     function renderList() {
       list.innerHTML = CHAPTERS.map(
         (c) =>
-          `<li><button type="button" data-id="${c.id}" class="${
-            c.id === index ? "active" : ""
-          }">${c.id}. ${c.title}<span>Chapitre ${c.id}/10</span></button></li>`
+          `<li><button type="button" data-id="${c.id}" class="${c.id === index ? "active" : ""}">
+            <span class="ch-num">${String(c.id).padStart(2, "0")}</span>
+            <span class="ch-meta"><b>${c.title}</b><small>${c.group}</small></span>
+          </button></li>`
       ).join("");
       list.querySelectorAll("button").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -428,23 +750,20 @@
     }
 
     function renderVisual(chips) {
-      visualEl.innerHTML =
-        `<div class="muted">Fil conducteur</div><div class="chain">` +
-        chips
-          .map(
-            (chip, i) =>
-              `${i ? '<span class="arrow">→</span>' : ""}<span class="chip">${chip}</span>`
-          )
-          .join("") +
-        `</div>`;
+      visualEl.innerHTML = chips
+        .map((chip, i) => `${i ? '<span class="arrow">→</span>' : ""}<span class="chip">${chip}</span>`)
+        .join("");
     }
 
     function showChapter(i, speak = false) {
       index = Math.max(0, Math.min(CHAPTERS.length - 1, i));
       const c = CHAPTERS[index];
-      badgeEl.textContent = `Chapitre ${c.id} / 10`;
+      badgeEl.textContent = `Chapitre ${c.id} / ${CHAPTERS.length - 1} · ${c.group}`;
       titleEl.textContent = c.title;
       bodyEl.innerHTML = c.body;
+      imgEl.src = c.img;
+      imgEl.alt = c.title;
+      tipEl.textContent = `Astuce : ${c.tip}`;
       renderVisual(c.visual);
       progressBar.style.width = `${((index + 1) / CHAPTERS.length) * 100}%`;
       renderList();
@@ -466,8 +785,7 @@
           if (index < CHAPTERS.length - 1) {
             showChapter(index + 1, true);
           } else {
-            autoPlaying = false;
-            document.getElementById("btnPlay").textContent = "Lecture auto";
+            stopAuto();
           }
         };
       }
@@ -507,6 +825,16 @@
       e.target.textContent = speakOn ? "Voix ON" : "Voix OFF";
       if (!speakOn) stopVoice();
     };
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") {
+        stopAuto();
+        showChapter(index + 1, false);
+      } else if (e.key === "ArrowLeft") {
+        stopAuto();
+        showChapter(index - 1, false);
+      }
+    });
 
     window.speechSynthesis?.addEventListener?.("voiceschanged", () => {});
     showChapter(0, false);

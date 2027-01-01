@@ -17,7 +17,10 @@ export default defineConfig({
         display: 'standalone',
         theme_color: '#173d35',
       },
-      workbox: { navigateFallback: '/index.html' },
+      workbox: {
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/didacticiel\.html/],
+      },
     }),
   ],
   server: {

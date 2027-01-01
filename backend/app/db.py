@@ -529,6 +529,33 @@ CREATE TABLE IF NOT EXISTS user_llm_keys (
     UNIQUE (user_id, provider)
 );
 
+CREATE TABLE IF NOT EXISTS procurement_items (
+    id VARCHAR(36) PRIMARY KEY,
+    organization_id VARCHAR(36) NOT NULL REFERENCES organizations(id),
+    project_id VARCHAR(36) REFERENCES projects(id),
+    convention_id VARCHAR(36) REFERENCES conventions(id),
+    ptba_node_id VARCHAR(36) REFERENCES ptba_nodes(id),
+    code VARCHAR(64) NOT NULL,
+    title VARCHAR(300) NOT NULL,
+    category VARCHAR(40) NOT NULL DEFAULT 'goods',
+    method VARCHAR(24) NOT NULL DEFAULT 'DC',
+    estimated_amount NUMERIC(18, 2) NOT NULL DEFAULT 0,
+    awarded_amount NUMERIC(18, 2),
+    currency VARCHAR(8) NOT NULL DEFAULT 'XOF',
+    donor_ano_required INTEGER NOT NULL DEFAULT 0,
+    donor_ano_status VARCHAR(32) NOT NULL DEFAULT 'not_required',
+    status VARCHAR(32) NOT NULL DEFAULT 'planned',
+    target_date DATE,
+    published_at DATE,
+    awarded_at DATE,
+    contract_ref VARCHAR(120),
+    supplier_name VARCHAR(255),
+    manual_ref VARCHAR(255),
+    notes TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_beneficiaries_org ON beneficiaries(organization_id);
 CREATE INDEX IF NOT EXISTS idx_attendance_activity ON attendance(activity_id);
 CREATE INDEX IF NOT EXISTS idx_form_templates_org ON form_templates(organization_id);
@@ -540,6 +567,8 @@ CREATE INDEX IF NOT EXISTS idx_donor_deliverables_org ON donor_deliverables(orga
 CREATE INDEX IF NOT EXISTS idx_community_feedback_org ON community_feedback(organization_id);
 CREATE INDEX IF NOT EXISTS idx_deliverable_reqs_deliv ON deliverable_requirements(deliverable_id);
 CREATE INDEX IF NOT EXISTS idx_user_llm_keys_user ON user_llm_keys(user_id);
+CREATE INDEX IF NOT EXISTS idx_procurement_org ON procurement_items(organization_id);
+CREATE INDEX IF NOT EXISTS idx_procurement_status ON procurement_items(organization_id, status);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_budget_versions_one_current
     ON budget_versions(budget_id) WHERE is_current = 1;
 """

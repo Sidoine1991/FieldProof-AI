@@ -37,6 +37,17 @@ REQ_B1_ID = "00000000-0000-4000-8000-000000000095"
 # Nœud PTBA primaire (conseil agricole CEP) — finance + activité terrain
 PRIMARY_PTBA_ACTIVITY_ID = "00000000-0000-4000-8000-0000000000a1"
 DEMO_EVIDENCE_ID = "00000000-0000-4000-8000-0000000000a2"
+# Passation de marchés (PPM) & audit initiaux démo (continuum local → international)
+PROC_ID_1 = "00000000-0000-4000-8000-0000000000b1"
+PROC_ID_2 = "00000000-0000-4000-8000-0000000000b2"
+PROC_ID_3 = "00000000-0000-4000-8000-0000000000b3"
+PROC_ID_4 = "00000000-0000-4000-8000-0000000000b4"
+PROC_ID_5 = "00000000-0000-4000-8000-0000000000b5"
+PROC_ID_6 = "00000000-0000-4000-8000-0000000000b6"
+AUDIT_DEMO_ID_1 = "00000000-0000-4000-8000-0000000000c1"
+AUDIT_DEMO_ID_2 = "00000000-0000-4000-8000-0000000000c2"
+AUDIT_DEMO_ID_3 = "00000000-0000-4000-8000-0000000000c3"
+AUDIT_DEMO_ID_4 = "00000000-0000-4000-8000-0000000000c4"
 
 
 def _ensure_empty_or_skip() -> bool:
@@ -687,6 +698,7 @@ def seed() -> None:
     _seed_finance(primary_act_id)
     _seed_field(primary_act_id)
     _seed_orgintel()
+    _seed_procurement_and_audit(primary_act_id)
 
     print("Seed IFRIZ/PADAAM (forme conventions) OK.")
     print(f"  ORG_ID={ORG_ID}")
@@ -1125,11 +1137,239 @@ def seed_orgintel_only() -> None:
     _seed_orgintel()
 
 
+def _seed_procurement_and_audit(ptba_activity_node_id: str | None = None) -> None:
+    """Seed PPM demo lines (coop → national → bailleur) + initial audit events."""
+    if not fetch_one("SELECT id FROM organizations WHERE id = :id", {"id": ORG_ID}):
+        print("Organisation démo absente — skip procurement seed.")
+        return
+
+    if fetch_one("SELECT id FROM procurement_items WHERE id = :id", {"id": PROC_ID_1}):
+        print("PPM démo déjà présent — skip procurement seed.")
+    else:
+        if not ptba_activity_node_id:
+            row = fetch_one(
+                """
+                SELECT id FROM ptba_nodes
+                WHERE ptba_id = :pid AND level_key = 'activity'
+                ORDER BY sort_order LIMIT 1
+                """,
+                {"pid": PTBA_ID},
+            )
+            ptba_activity_node_id = row["id"] if row else None
+
+        items = [
+            {
+                "id": PROC_ID_1,
+                "code": "PPM-2026-COOP-01",
+                "title": "Kits de pesée, sacs hermétiques et bâches de séchage (coopératives)",
+                "category": "goods",
+                "method": "DC",
+                "estimated_amount": 3200000,
+                "awarded_amount": 2950000,
+                "currency": "XOF",
+                "donor_ano_required": 0,
+                "donor_ano_status": "not_required",
+                "status": "completed",
+                "target_date": "2026-03-15",
+                "published_at": "2026-02-05",
+                "awarded_at": "2026-02-26",
+                "contract_ref": "BC-2026-011",
+                "supplier_name": "AgroMatériels Nord (démo)",
+                "manual_ref": "Manuel coopérative §2.1 — 3 cotations comparées",
+                "notes": "Économie de 250 000 XOF. Réception validée avec PV signé.",
+            },
+            {
+                "id": PROC_ID_2,
+                "code": "PPM-2026-COOP-02",
+                "title": "Impression des carnets CEP et fiches de présence terrain",
+                "category": "services",
+                "method": "CF",
+                "estimated_amount": 1800000,
+                "awarded_amount": 1680000,
+                "currency": "XOF",
+                "donor_ano_required": 0,
+                "donor_ano_status": "not_required",
+                "status": "contracted",
+                "target_date": "2026-04-10",
+                "published_at": "2026-03-01",
+                "awarded_at": "2026-03-25",
+                "contract_ref": "CTR-2026-019",
+                "supplier_name": "Imprimerie Horizon (démo)",
+                "manual_ref": "Procédure nationale CF §3.4",
+                "notes": "Lot unique couvrant 12 communes pilotes.",
+            },
+            {
+                "id": PROC_ID_3,
+                "code": "PPM-2026-NAT-03",
+                "title": "Tablettes durcies et batteries solaires pour agents S&E",
+                "category": "goods",
+                "method": "AOR",
+                "estimated_amount": 12500000,
+                "awarded_amount": None,
+                "currency": "XOF",
+                "donor_ano_required": 0,
+                "donor_ano_status": "not_required",
+                "status": "evaluating",
+                "target_date": "2026-06-30",
+                "published_at": "2026-05-04",
+                "awarded_at": None,
+                "contract_ref": None,
+                "supplier_name": None,
+                "manual_ref": "Code national marchés publics — AOR",
+                "notes": "4 offres techniques reçues. Commission d'évaluation en cours.",
+            },
+            {
+                "id": PROC_ID_4,
+                "code": "PPM-2026-INT-04",
+                "title": "Réhabilitation de 2 magasins de stockage villageois (aires de séchage)",
+                "category": "works",
+                "method": "AOO",
+                "estimated_amount": 48000000,
+                "awarded_amount": None,
+                "currency": "XOF",
+                "donor_ano_required": 1,
+                "donor_ano_status": "pending",
+                "status": "dao_prep",
+                "target_date": "2026-11-30",
+                "published_at": None,
+                "awarded_at": None,
+                "contract_ref": None,
+                "supplier_name": None,
+                "manual_ref": "Directives bailleur AOO / Revue préalable ANO",
+                "notes": "Projet de DAO transmis au bailleur pour Avis de Non-Objection.",
+            },
+            {
+                "id": PROC_ID_5,
+                "code": "PPM-2026-INT-05",
+                "title": "Audit technique et financier indépendant à mi-parcours",
+                "category": "consulting",
+                "method": "DP",
+                "estimated_amount": 15000000,
+                "awarded_amount": 14100000,
+                "currency": "XOF",
+                "donor_ano_required": 1,
+                "donor_ano_status": "granted",
+                "status": "awarded",
+                "target_date": "2027-02-28",
+                "published_at": "2026-09-10",
+                "awarded_at": "2026-11-18",
+                "contract_ref": "CTR-CONS-2026-05",
+                "supplier_name": "Cabinet Vérif&Co Afrique (démo)",
+                "manual_ref": "Sélection SBQC — Directives internationales",
+                "notes": "ANO bailleur reçu le 12/11/2026. Démarrage mission prévu T1 2027.",
+            },
+            {
+                "id": PROC_ID_6,
+                "code": "PPM-2026-DER-06",
+                "title": "Maintenance d'urgence relais télécom zones rurales enclavées",
+                "category": "services",
+                "method": "GG",
+                "estimated_amount": 4200000,
+                "awarded_amount": None,
+                "currency": "XOF",
+                "donor_ano_required": 1,
+                "donor_ano_status": "pending",
+                "status": "planned",
+                "target_date": "2027-01-25",
+                "published_at": None,
+                "awarded_at": None,
+                "contract_ref": None,
+                "supplier_name": "Opérateur unique zone Nord (démo)",
+                "manual_ref": "Dérogation gré à gré §6.2 — justification écrite jointe",
+                "notes": "Un seul prestataire agréé dans la zone. Demande d'ANO soumise.",
+            },
+        ]
+
+        for it in items:
+            execute(
+                """
+                INSERT INTO procurement_items (
+                    id, organization_id, project_id, convention_id, ptba_node_id,
+                    code, title, category, method, estimated_amount, awarded_amount,
+                    currency, donor_ano_required, donor_ano_status, status,
+                    target_date, published_at, awarded_at, contract_ref, supplier_name,
+                    manual_ref, notes
+                ) VALUES (
+                    :id, :org, :proj, :conv, :ptba,
+                    :code, :title, :category, :method, :estimated_amount, :awarded_amount,
+                    :currency, :donor_ano_required, :donor_ano_status, :status,
+                    :target_date, :published_at, :awarded_at, :contract_ref, :supplier_name,
+                    :manual_ref, :notes
+                )
+                """,
+                {
+                    **it,
+                    "org": ORG_ID,
+                    "proj": PROJECT_ID,
+                    "conv": CONV_ID,
+                    "ptba": ptba_activity_node_id,
+                },
+            )
+        print("Seed PPM (6 marchés coopérative / national / bailleur) OK.")
+
+    if not fetch_one("SELECT id FROM audit_events WHERE id = :id", {"id": AUDIT_DEMO_ID_1}):
+        audit_rows = [
+            (
+                AUDIT_DEMO_ID_1,
+                "convention.create",
+                "convention",
+                CONV_ID,
+                {"code": "CONV-IFRIZ-2026", "note": "Initialisation cadre de référence démo"},
+            ),
+            (
+                AUDIT_DEMO_ID_2,
+                "evidence.review",
+                "evidence",
+                DEMO_EVIDENCE_ID,
+                {"review_status": "validated", "notes": "Preuve CEP conforme et horodatée"},
+            ),
+            (
+                AUDIT_DEMO_ID_3,
+                "procurement.create",
+                "procurement_item",
+                PROC_ID_4,
+                {"code": "PPM-2026-INT-04", "method": "AOO", "donor_ano_required": True},
+            ),
+            (
+                AUDIT_DEMO_ID_4,
+                "procurement.update",
+                "procurement_item",
+                PROC_ID_5,
+                {"code": "PPM-2026-INT-05", "donor_ano_status": "granted", "status": "awarded"},
+            ),
+        ]
+        for aid, action, etype, eid, detail in audit_rows:
+            execute(
+                """
+                INSERT INTO audit_events (
+                    id, organization_id, user_id, action, entity_type, entity_id, detail_json
+                ) VALUES (
+                    :id, :org, NULL, :action, :etype, :eid, :detail
+                )
+                """,
+                {
+                    "id": aid,
+                    "org": ORG_ID,
+                    "action": action,
+                    "etype": etype,
+                    "eid": eid,
+                    "detail": json.dumps(detail, ensure_ascii=False),
+                },
+            )
+        print("Seed audit_events initiaux OK.")
+
+
+def seed_procurement_only() -> None:
+    init_db()
+    _seed_procurement_and_audit()
+
+
 if __name__ == "__main__":
     import sys
 
     seed()
     seed_finance_only()
     seed_orgintel_only()
+    seed_procurement_only()
     if "--force-ifriz" in sys.argv:
         upgrade_to_ifriz_catalogue()

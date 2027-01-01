@@ -6,27 +6,38 @@ donors, conventions, projects. Schemas: OrganizationIn, DonorIn,
 ConventionIn, ProjectIn. User: "vas propre… architecture comple… demos".
 """
 
+from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, HTTPException
 
 from app import db
+from app.deps import AuthUser, get_current_user, require_admin
 from app.schemas import ConventionIn, DonorIn, OrganizationIn, ProjectIn
+from app.services.audit import record_audit
 
 router = APIRouter(tags=["catalog"])
 
 
 @router.get("/organizations")
-def list_organizations() -> dict:
+def list_organizations(
+    user: Annotated[AuthUser, Depends(get_current_user)],
+) -> dict:
     items = db.fetch_all(
         "SELECT id, code, name, org_type, country_code, created_at "
-        "FROM organizations ORDER BY name"
+        "FROM organizations WHERE id = :org ORDER BY name",
+        {"org": user.organization_id},
     )
     return {"items": items, "count": len(items)}
 
 
 @router.post("/organizations", status_code=201)
-def create_organization(payload: OrganizationIn) -> dict:
+def create_organization(
+    payload: OrganizationIn,
+    user: Annotated[AuthUser, Depends(require_admin)],
+) -> dict:
+    if not user.has_any("org_admin"):
+        raise HTTPException(status_code=403, detail="org_admin role required")
     oid = str(uuid4())
     db.execute(
         """
@@ -41,44 +52,67 @@ def create_organization(payload: OrganizationIn) -> dict:
             "country": payload.country_code,
         },
     )
+    record_audit(
+        organization_id=user.organization_id,
+        user_id=user.user_id,
+        action="organization.create",
+        entity_type="organization",
+        entity_id=oid,
+        detail={"code": payload.code, "name": payload.name},
+    )
     return {"id": oid, **payload.model_dump()}
 
 
 @router.get("/donors")
-def list_donors() -> dict:
+def list_donors(
+    _user: Annotated[AuthUser, Depends(get_current_user)],
+) -> dict:
     items = db.fetch_all("SELECT id, code, name FROM donors ORDER BY name")
     return {"items": items, "count": len(items)}
 
 
 @router.post("/donors", status_code=201)
-def create_donor(payload: DonorIn) -> dict:
+def create_donor(
+    payload: DonorIn,
+    user: Annotated[AuthUser, Depends(require_admin)],
+) -> dict:
     did = str(uuid4())
     db.execute(
         "INSERT INTO donors (id, code, name) VALUES (:id, :code, :name)",
         {"id": did, "code": payload.code, "name": payload.name},
     )
+    record_audit(
+        organization_id=user.organization_id,
+        user_id=user.user_id,
+        action="donor.create",
+        entity_type="donor",
+        entity_id=did,
+        detail={"code": payload.code, "name": payload.name},
+    )
     return {"id": did, **payload.model_dump()}
 
 
 @router.get("/conventions")
-def list_conventions(organization_id: str | None = Query(None)) -> dict:
-    sql = (
+def list_conventions(
+    user: Annotated[AuthUser, Depends(get_current_user)],
+) -> dict:
+    items = db.fetch_all(
         "SELECT id, organization_id, donor_id, code, title, start_date, end_date, "
         "amount_total, currency, status, performance_pass_score, "
-        "performance_max_score, notes FROM conventions"
+        "performance_max_score, notes FROM conventions "
+        "WHERE organization_id = :org ORDER BY code",
+        {"org": user.organization_id},
     )
-    params: dict = {}
-    if organization_id:
-        sql += " WHERE organization_id = :org"
-        params["org"] = organization_id
-    sql += " ORDER BY code"
-    items = db.fetch_all(sql, params)
     return {"items": items, "count": len(items)}
 
 
 @router.post("/conventions", status_code=201)
-def create_convention(payload: ConventionIn) -> dict:
+def create_convention(
+    payload: ConventionIn,
+    user: Annotated[AuthUser, Depends(require_admin)],
+) -> dict:
     cid = str(uuid4())
+    org_id = user.organization_id
     db.execute(
         """
         INSERT INTO conventions (
@@ -92,7 +126,7 @@ def create_convention(payload: ConventionIn) -> dict:
         """,
         {
             "id": cid,
-            "org": str(payload.organization_id),
+            "org": org_id,
             "donor": str(payload.donor_id) if payload.donor_id else None,
             "code": payload.code,
             "title": payload.title,
@@ -106,28 +140,39 @@ def create_convention(payload: ConventionIn) -> dict:
             "notes": payload.notes,
         },
     )
-    return {"id": cid, **payload.model_dump(mode="json")}
+    record_audit(
+        organization_id=org_id,
+        user_id=user.user_id,
+        action="convention.create",
+        entity_type="convention",
+        entity_id=cid,
+        detail={"code": payload.code, "title": payload.title},
+    )
+    data = payload.model_dump(mode="json")
+    data["organization_id"] = org_id
+    return {"id": cid, **data}
 
 
 @router.get("/projects")
-def list_projects(organization_id: str | None = Query(None)) -> dict:
-    sql = (
+def list_projects(
+    user: Annotated[AuthUser, Depends(get_current_user)],
+) -> dict:
+    items = db.fetch_all(
         "SELECT id, organization_id, convention_id, org_unit_id, code, title, "
         "description, start_date, end_date, status, sector, location_label "
-        "FROM projects"
+        "FROM projects WHERE organization_id = :org ORDER BY code",
+        {"org": user.organization_id},
     )
-    params: dict = {}
-    if organization_id:
-        sql += " WHERE organization_id = :org"
-        params["org"] = organization_id
-    sql += " ORDER BY code"
-    items = db.fetch_all(sql, params)
     return {"items": items, "count": len(items)}
 
 
 @router.post("/projects", status_code=201)
-def create_project(payload: ProjectIn) -> dict:
+def create_project(
+    payload: ProjectIn,
+    user: Annotated[AuthUser, Depends(require_admin)],
+) -> dict:
     pid = str(uuid4())
+    org_id = user.organization_id
     db.execute(
         """
         INSERT INTO projects (
@@ -140,7 +185,7 @@ def create_project(payload: ProjectIn) -> dict:
         """,
         {
             "id": pid,
-            "org": str(payload.organization_id),
+            "org": org_id,
             "conv": str(payload.convention_id) if payload.convention_id else None,
             "unit": str(payload.org_unit_id) if payload.org_unit_id else None,
             "code": payload.code,
@@ -153,4 +198,14 @@ def create_project(payload: ProjectIn) -> dict:
             "loc": payload.location_label,
         },
     )
-    return {"id": pid, **payload.model_dump(mode="json")}
+    record_audit(
+        organization_id=org_id,
+        user_id=user.user_id,
+        action="project.create",
+        entity_type="project",
+        entity_id=pid,
+        detail={"code": payload.code, "title": payload.title},
+    )
+    data = payload.model_dump(mode="json")
+    data["organization_id"] = org_id
+    return {"id": pid, **data}

@@ -149,7 +149,7 @@ def test_sync_requires_valid_ptba() -> None:
     )
     assert unauth.status_code in (401, 403)
 
-    nodes = client.get(f"/api/v1/ptbas/{PTBA_ID}/nodes")
+    nodes = client.get(f"/api/v1/ptbas/{PTBA_ID}/nodes", headers=headers)
     assert nodes.status_code == 200
     activity_nodes = [
         n for n in nodes.json()["items"] if n.get("level_key") == "activity"

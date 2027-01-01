@@ -22,10 +22,12 @@ from app.routers import (
     fielddata,
     finance,
     frameworks,
+    governance,
     health,
     intelligence,
     org_documents,
     orgintel,
+    procurement,
     ptba,
     reports,
     sync,
@@ -163,4 +165,6 @@ app.include_router(orgintel.router, prefix="/api/v1")
 app.include_router(sync.router, prefix="/api/v1")
 app.include_router(reports.router, prefix="/api/v1")
 app.include_router(org_documents.router, prefix="/api/v1")
+app.include_router(procurement.router, prefix="/api/v1")
+app.include_router(governance.router, prefix="/api/v1")
 app.include_router(admin.router, prefix="/api/v1/admin")

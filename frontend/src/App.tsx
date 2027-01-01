@@ -1,5 +1,29 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import AdminApp from './admin/AdminApp'
+import AdminApp, { type AdminTab } from './admin/AdminApp'
+import AppShell, { type NavItem } from './components/AppShell'
+import {
+  IconBell,
+  IconBriefcase,
+  IconCalendar,
+  IconCamera,
+  IconCheckShield,
+  IconCompass,
+  IconDashboard,
+  IconFileSignature,
+  IconFolder,
+  IconHome,
+  IconKey,
+  IconLayers,
+  IconLock,
+  IconReport,
+  IconScale,
+  IconSparkles,
+  IconTrending,
+  IconUpload,
+  IconUsers,
+  IconWallet,
+} from './components/Icons'
+import ValueChainBanner from './components/ValueChainBanner'
 import {
   apiGet,
   apiGetBlob,
@@ -42,19 +66,6 @@ type ModuleId =
   | 'ptba'
   | 'reports'
   | 'documents'
-
-/** Ordre = séquence découverte (cadre → terrain → capitalisation). */
-const MODULES: { id: ModuleId; label: string }[] = [
-  { id: 'why', label: 'Accueil' },
-  { id: 'collect', label: 'Terrain' },
-  { id: 'conventions', label: 'Conventions' },
-  { id: 'projects', label: 'Projets' },
-  { id: 'framework', label: 'Cadre logique' },
-  { id: 'ptba', label: 'PTBA' },
-  { id: 'indicators', label: 'Indicateurs' },
-  { id: 'documents', label: 'Documents' },
-  { id: 'reports', label: 'Rapports' },
-]
 
 function BrandMark() {
   return (
@@ -1117,7 +1128,22 @@ export default function App() {
       return 'why'
     }
   })
+  const [adminTab, setAdminTab] = useState<AdminTab>('dashboard')
   const [purposeOpen, setPurposeOpen] = useState(false)
+  const [online, setOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
+  )
+
+  useEffect(() => {
+    const up = () => setOnline(true)
+    const down = () => setOnline(false)
+    window.addEventListener('online', up)
+    window.addEventListener('offline', down)
+    return () => {
+      window.removeEventListener('online', up)
+      window.removeEventListener('offline', down)
+    }
+  }, [])
 
   if (!session) {
     return <LoginScreen onLogin={setSession} />
@@ -1126,55 +1152,445 @@ export default function App() {
   const orgId = session.organization_id
   const canAdmin = isAdminRole(session.roles)
 
+  const fieldNavItems: NavItem[] = [
+    {
+      id: 'why',
+      label: 'Accueil & Vision',
+      group: 'Vue d’ensemble',
+      icon: <IconHome size={17} />,
+      keywords: 'accueil vision guide pourquoi coopérative bailleur',
+      mode: 'field',
+      onSelect: () => {
+        setMode('field')
+        setModule('why')
+      },
+    },
+    {
+      id: 'collect',
+      label: 'Collecte terrain',
+      group: 'Opérations terrain',
+      icon: <IconCamera size={17} />,
+      badge: 'Offline',
+      keywords: 'saisie photo gps hors ligne sync activité',
+      mode: 'field',
+      onSelect: () => {
+        setMode('field')
+        setModule('collect')
+      },
+    },
+    {
+      id: 'conventions',
+      label: 'Conventions',
+      group: 'Cadre de projet',
+      icon: <IconFileSignature size={17} />,
+      keywords: 'bailleur financement accord contrat',
+      mode: 'field',
+      onSelect: () => {
+        setMode('field')
+        setModule('conventions')
+      },
+    },
+    {
+      id: 'projects',
+      label: 'Projets',
+      group: 'Cadre de projet',
+      icon: <IconBriefcase size={17} />,
+      keywords: 'programme filière portefeuille',
+      mode: 'field',
+      onSelect: () => {
+        setMode('field')
+        setModule('projects')
+      },
+    },
+    {
+      id: 'framework',
+      label: 'Cadre logique',
+      group: 'Cadre de projet',
+      icon: <IconLayers size={17} />,
+      keywords: 'résultats gar objectifs effets',
+      mode: 'field',
+      onSelect: () => {
+        setMode('field')
+        setModule('framework')
+      },
+    },
+    {
+      id: 'ptba',
+      label: 'PTBA annuel',
+      group: 'Cadre de projet',
+      icon: <IconCalendar size={17} />,
+      keywords: 'planning activités budget annuel',
+      mode: 'field',
+      onSelect: () => {
+        setMode('field')
+        setModule('ptba')
+      },
+    },
+    {
+      id: 'indicators',
+      label: 'Indicateurs',
+      group: 'Suivi & Capitalisation',
+      icon: <IconTrending size={17} />,
+      keywords: 'cible réalisation baseline rag performance',
+      mode: 'field',
+      onSelect: () => {
+        setMode('field')
+        setModule('indicators')
+      },
+    },
+    {
+      id: 'documents',
+      label: 'Documents',
+      group: 'Suivi & Capitalisation',
+      icon: <IconFolder size={17} />,
+      keywords: 'modèles fiches procédures téléchargement',
+      mode: 'field',
+      onSelect: () => {
+        setMode('field')
+        setModule('documents')
+      },
+    },
+    {
+      id: 'reports',
+      label: 'Rapports',
+      group: 'Suivi & Capitalisation',
+      icon: <IconReport size={17} />,
+      keywords: 'trimestriel annuel capitalisation',
+      mode: 'field',
+      onSelect: () => {
+        setMode('field')
+        setModule('reports')
+      },
+    },
+  ]
+
+  const adminNavItems: NavItem[] = [
+    {
+      id: 'dashboard',
+      label: 'Tableau de bord',
+      group: 'Vue d’ensemble',
+      icon: <IconDashboard size={17} />,
+      keywords: 'kpi synthèse graphiques pilotage',
+      mode: 'admin',
+      onSelect: () => {
+        setMode('admin')
+        setAdminTab('dashboard')
+      },
+    },
+    {
+      id: 'pilotage',
+      label: 'Pilotage org',
+      group: 'Vue d’ensemble',
+      icon: <IconCompass size={17} />,
+      keywords: 'livrables bailleur feedback communauté questions',
+      mode: 'admin',
+      onSelect: () => {
+        setMode('admin')
+        setAdminTab('pilotage')
+      },
+    },
+    {
+      id: 'review',
+      label: 'Revue des preuves',
+      group: 'Opérations & Qualité',
+      icon: <IconCheckShield size={17} />,
+      keywords: 'validation rejet doublon photo sha256',
+      mode: 'admin',
+      onSelect: () => {
+        setMode('admin')
+        setAdminTab('review')
+      },
+    },
+    {
+      id: 'beneficiaries',
+      label: 'Bénéficiaires',
+      group: 'Opérations & Qualité',
+      icon: <IconUsers size={17} />,
+      keywords: 'coopérative producteurs présences participants',
+      mode: 'admin',
+      onSelect: () => {
+        setMode('admin')
+        setAdminTab('beneficiaries')
+      },
+    },
+    {
+      id: 'imports',
+      label: 'Imports CSV / Excel',
+      group: 'Opérations & Qualité',
+      icon: <IconUpload size={17} />,
+      keywords: 'importer données ptba budget indicateurs',
+      mode: 'admin',
+      onSelect: () => {
+        setMode('admin')
+        setAdminTab('imports')
+      },
+    },
+    {
+      id: 'finance',
+      label: 'Budget & Exécution',
+      group: 'Finances & Marchés',
+      icon: <IconWallet size={17} />,
+      keywords: 'prévu engagé payé dépenses paiements',
+      mode: 'admin',
+      onSelect: () => {
+        setMode('admin')
+        setAdminTab('finance')
+      },
+    },
+    {
+      id: 'procurement',
+      label: 'Passation de marchés',
+      group: 'Finances & Marchés',
+      icon: <IconScale size={17} />,
+      badge: 'PPM',
+      keywords: 'dao ami dp aoo gré à gré ano bailleur contrat fournisseur',
+      mode: 'admin',
+      onSelect: () => {
+        setMode('admin')
+        setAdminTab('procurement')
+      },
+    },
+    {
+      id: 'indicators',
+      label: 'Suivi indicateurs',
+      group: 'S&E & Reporting',
+      icon: <IconTrending size={17} />,
+      keywords: 'rag performance cibles réalisations',
+      mode: 'admin',
+      onSelect: () => {
+        setMode('admin')
+        setAdminTab('indicators')
+      },
+    },
+    {
+      id: 'documents',
+      label: 'Documents & Manuels',
+      group: 'S&E & Reporting',
+      icon: <IconFolder size={17} />,
+      keywords: 'manuel procédures modèle pv présence',
+      mode: 'admin',
+      onSelect: () => {
+        setMode('admin')
+        setAdminTab('documents')
+      },
+    },
+    {
+      id: 'reports',
+      label: 'Rapports bailleurs',
+      group: 'S&E & Reporting',
+      icon: <IconReport size={17} />,
+      keywords: 'générer ia enrichir validation export',
+      mode: 'admin',
+      onSelect: () => {
+        setMode('admin')
+        setAdminTab('reports')
+      },
+    },
+    {
+      id: 'alerts',
+      label: 'Alertes & Qualité',
+      group: 'Intelligence IA',
+      icon: <IconBell size={17} />,
+      keywords: 'anomalies retards écarts qualité données',
+      mode: 'admin',
+      onSelect: () => {
+        setMode('admin')
+        setAdminTab('alerts')
+      },
+    },
+    {
+      id: 'intelligence',
+      label: 'Assistants IA',
+      group: 'Intelligence IA',
+      icon: <IconSparkles size={17} />,
+      keywords: 'llm assistant questions sources citations',
+      mode: 'admin',
+      onSelect: () => {
+        setMode('admin')
+        setAdminTab('intelligence')
+      },
+    },
+    {
+      id: 'aiKeys',
+      label: 'IA & Clés BYOK',
+      group: 'Intelligence IA',
+      icon: <IconKey size={17} />,
+      keywords: 'groq gemini claude api key chiffrée',
+      mode: 'admin',
+      onSelect: () => {
+        setMode('admin')
+        setAdminTab('aiKeys')
+      },
+    },
+    {
+      id: 'governance',
+      label: 'Audit & Sécurité',
+      group: 'Confiance & Conformité',
+      icon: <IconLock size={17} />,
+      badge: 'RGPD',
+      keywords: 'sécurité vie privée rbac journal audit export sha256 conformité',
+      mode: 'admin',
+      onSelect: () => {
+        setMode('admin')
+        setAdminTab('governance')
+      },
+    },
+  ]
+
+  const activeItems = mode === 'admin' && canAdmin ? adminNavItems : fieldNavItems
+  const activeId = mode === 'admin' && canAdmin ? adminTab : module
+  const activeMeta =
+    activeItems.find((i) => i.id === activeId) ?? activeItems[0]
+  const paletteItems = canAdmin
+    ? [...adminNavItems, ...fieldNavItems]
+    : fieldNavItems
+
   return (
-    <main>
-      <header>
-        <BrandMark />
-        <div>
-          <b>FieldProof AI</b>
-          <small>
-            {session.full_name} · {session.roles.join(', ')}
-          </small>
-        </div>
-        <div className="mode-switch" role="group" aria-label="Mode application">
-          <button
-            type="button"
-            className={mode === 'field' ? 'mod active' : 'mod'}
-            onClick={() => setMode('field')}
-          >
-            Terrain
-          </button>
-          <button
-            type="button"
-            className={mode === 'admin' ? 'mod active' : 'mod'}
-            disabled={!canAdmin}
-            onClick={() => canAdmin && setMode('admin')}
-            title={canAdmin ? 'Espace Admin' : 'Rôle admin requis'}
-          >
-            Admin
-          </button>
-          <button
-            type="button"
-            className="mod"
-            onClick={() => setPurposeOpen(true)}
-          >
-            À propos
-          </button>
-          <a className="mod" href="/didacticiel.html" target="_blank" rel="noreferrer">
-            Didacticiel
-          </a>
-          <button
-            type="button"
-            className="mod"
-            onClick={() => {
-              clearSession()
-              setSession(null)
+    <>
+      <AppShell
+        mode={mode === 'admin' && canAdmin ? 'admin' : 'field'}
+        canAdmin={canAdmin}
+        userName={session.full_name}
+        userRoles={session.roles}
+        online={online}
+        activeId={activeId}
+        activeLabel={activeMeta.label}
+        activeGroup={activeMeta.group}
+        navItems={activeItems}
+        paletteItems={paletteItems}
+        onSwitchMode={(next) => {
+          if (next === 'admin' && !canAdmin) return
+          setMode(next)
+        }}
+        onOpenPurpose={() => setPurposeOpen(true)}
+        onLogout={() => {
+          clearSession()
+          setSession(null)
+        }}
+      >
+        {mode === 'admin' && canAdmin ? (
+          <AdminApp
+            organizationId={orgId}
+            activeTab={adminTab}
+            onTabChange={setAdminTab}
+            onGoField={() => {
+              setMode('field')
+              setModule('collect')
             }}
-          >
-            Quitter
-          </button>
-        </div>
-      </header>
+          />
+        ) : (
+          <>
+            {module === 'why' && (
+              <>
+                <ValueChainBanner
+                  onGoField={() => {
+                    localStorage.setItem('fp_purpose_seen', '1')
+                    setModule('collect')
+                  }}
+                  onGoProcurement={
+                    canAdmin
+                      ? () => {
+                          setMode('admin')
+                          setAdminTab('procurement')
+                        }
+                      : undefined
+                  }
+                  onGoGovernance={
+                    canAdmin
+                      ? () => {
+                          setMode('admin')
+                          setAdminTab('governance')
+                        }
+                      : undefined
+                  }
+                />
+                <PurposeBubble
+                  embedded
+                  onGoCollect={() => {
+                    localStorage.setItem('fp_purpose_seen', '1')
+                    setModule('collect')
+                  }}
+                  onGoAdmin={
+                    canAdmin
+                      ? () => {
+                          localStorage.setItem('fp_purpose_seen', '1')
+                          setMode('admin')
+                        }
+                      : undefined
+                  }
+                />
+              </>
+            )}
+            {module === 'collect' && <CollectPage orgId={orgId} />}
+            {module === 'projects' && (
+              <ModuleList
+                title="Projets"
+                subtitle="Les projets rattachés à votre organisation (toutes filières)."
+                path={`/api/v1/projects?organization_id=${orgId}`}
+                columns={[
+                  { key: 'code', label: 'Code' },
+                  { key: 'title', label: 'Titre' },
+                  { key: 'status', label: 'Statut' },
+                  { key: 'sector', label: 'Secteur' },
+                ]}
+              />
+            )}
+            {module === 'conventions' && (
+              <ModuleList
+                title="Conventions et financements"
+                subtitle="Accords, bailleurs et montants contractualisés."
+                path={`/api/v1/conventions?organization_id=${orgId}`}
+                columns={[
+                  { key: 'code', label: 'Code' },
+                  { key: 'title', label: 'Titre' },
+                  { key: 'status', label: 'Statut' },
+                  { key: 'amount_total', label: 'Montant' },
+                  { key: 'currency', label: 'Devise' },
+                ]}
+              />
+            )}
+            {module === 'framework' && (
+              <ModuleList
+                title="Cadre de résultats"
+                subtitle="Objectifs, effets et résultats suivis (GAR)."
+                path={`/api/v1/frameworks?organization_id=${orgId}`}
+                columns={[
+                  { key: 'name', label: 'Nom' },
+                  { key: 'scope', label: 'Périmètre' },
+                ]}
+              />
+            )}
+            {module === 'indicators' && <IndicatorsEvolutionPage />}
+            {module === 'documents' && <DocumentsPage />}
+            {module === 'ptba' && (
+              <ModuleList
+                title="PTBA annuel"
+                subtitle="De l’objectif stratégique jusqu’à l’activité."
+                path={`/api/v1/ptbas?organization_id=${orgId}`}
+                columns={[
+                  { key: 'year', label: 'Année' },
+                  { key: 'title', label: 'Titre' },
+                  { key: 'total_budget', label: 'Budget' },
+                  { key: 'status', label: 'Statut' },
+                ]}
+              />
+            )}
+            {module === 'reports' && (
+              <ModuleList
+                title="Rapports"
+                subtitle="Brouillons et livrables trimestriels ou annuels."
+                path={`/api/v1/reports?organization_id=${orgId}`}
+                columns={[
+                  { key: 'report_type', label: 'Type' },
+                  { key: 'period_label', label: 'Période' },
+                  { key: 'title', label: 'Titre' },
+                  { key: 'status', label: 'Statut' },
+                ]}
+              />
+            )}
+          </>
+        )}
+      </AppShell>
 
       <PurposeBubble
         open={purposeOpen}
@@ -1187,116 +1603,6 @@ export default function App() {
           if (canAdmin) setMode('admin')
         }}
       />
-
-      {mode === 'admin' && canAdmin ? (
-        <AdminApp organizationId={orgId} />
-      ) : (
-        <>
-          <p className="journey-hint muted">
-            Parcours conseillé : Accueil → Terrain (puis sync) → Cadre / PTBA →
-            Indicateurs → Rapports. Passez en <b>Admin</b> pour la revue des
-            preuves et le budget.
-          </p>
-          <nav className="modules" aria-label="Modules M&E">
-            {MODULES.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                className={module === m.id ? 'mod active' : 'mod'}
-                onClick={() => setModule(m.id)}
-              >
-                {m.label}
-              </button>
-            ))}
-          </nav>
-
-          {module === 'why' && (
-            <PurposeBubble
-              embedded
-              onGoCollect={() => {
-                localStorage.setItem('fp_purpose_seen', '1')
-                setModule('collect')
-              }}
-              onGoAdmin={() => {
-                localStorage.setItem('fp_purpose_seen', '1')
-                if (canAdmin) setMode('admin')
-              }}
-            />
-          )}
-          {module === 'collect' && <CollectPage orgId={orgId} />}
-          {module === 'projects' && (
-            <ModuleList
-              title="Projets"
-              subtitle="Les projets rattachés à votre organisation."
-              path={`/api/v1/projects?organization_id=${orgId}`}
-              columns={[
-                { key: 'code', label: 'Code' },
-                { key: 'title', label: 'Titre' },
-                { key: 'status', label: 'Statut' },
-                { key: 'sector', label: 'Secteur' },
-              ]}
-            />
-          )}
-          {module === 'conventions' && (
-            <ModuleList
-              title="Conventions et financements"
-              subtitle="Accords et montants (données de démonstration)."
-              path={`/api/v1/conventions?organization_id=${orgId}`}
-              columns={[
-                { key: 'code', label: 'Code' },
-                { key: 'title', label: 'Titre' },
-                { key: 'status', label: 'Statut' },
-                { key: 'amount_total', label: 'Montant' },
-                { key: 'currency', label: 'Devise' },
-              ]}
-            />
-          )}
-          {module === 'framework' && (
-            <ModuleList
-              title="Cadre de résultats"
-              subtitle="Objectifs et résultats suivis."
-              path={`/api/v1/frameworks?organization_id=${orgId}`}
-              columns={[
-                { key: 'name', label: 'Nom' },
-                { key: 'scope', label: 'Périmètre' },
-              ]}
-            />
-          )}
-          {module === 'indicators' && <IndicatorsEvolutionPage />}
-          {module === 'documents' && <DocumentsPage />}
-          {module === 'ptba' && (
-            <ModuleList
-              title="PTBA annuel"
-              subtitle="De l’objectif stratégique jusqu’à l’activité."
-              path={`/api/v1/ptbas?organization_id=${orgId}`}
-              columns={[
-                { key: 'year', label: 'Année' },
-                { key: 'title', label: 'Titre' },
-                { key: 'total_budget', label: 'Budget' },
-                { key: 'status', label: 'Statut' },
-              ]}
-            />
-          )}
-          {module === 'reports' && (
-            <ModuleList
-              title="Rapports"
-              subtitle="Brouillons trimestriels ou annuels."
-              path={`/api/v1/reports?organization_id=${orgId}`}
-              columns={[
-                { key: 'report_type', label: 'Type' },
-                { key: 'period_label', label: 'Période' },
-                { key: 'title', label: 'Titre' },
-                { key: 'status', label: 'Statut' },
-              ]}
-            />
-          )}
-        </>
-      )}
-
-      <footer>
-        FieldProof AI 0.9 · Terrain et Admin · Les preuves sont validées par
-        l&apos;équipe · Données de démo
-      </footer>
-    </main>
+    </>
   )
 }

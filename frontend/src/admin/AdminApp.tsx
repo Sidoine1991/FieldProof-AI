@@ -12,13 +12,15 @@ import {
   apiPost,
   fetchList,
 } from '../api'
+import ValueChainBanner from '../components/ValueChainBanner'
+import GovernancePage from './GovernancePage'
+import ProcurementPage from './ProcurementPage'
 
-type AdminAppProps = { organizationId: string }
-
-type AdminTab =
+export type AdminTab =
   | 'dashboard'
   | 'pilotage'
   | 'finance'
+  | 'procurement'
   | 'beneficiaries'
   | 'imports'
   | 'review'
@@ -28,21 +30,14 @@ type AdminTab =
   | 'aiKeys'
   | 'alerts'
   | 'intelligence'
+  | 'governance'
 
-const TABS: { id: AdminTab; label: string }[] = [
-  { id: 'dashboard', label: 'Tableau de bord' },
-  { id: 'pilotage', label: 'Pilotage org' },
-  { id: 'finance', label: 'Budget' },
-  { id: 'beneficiaries', label: 'Bénéficiaires' },
-  { id: 'imports', label: 'Imports' },
-  { id: 'review', label: 'Revue preuves' },
-  { id: 'indicators', label: 'Suivi indicateurs' },
-  { id: 'documents', label: 'Documents' },
-  { id: 'reports', label: 'Rapports' },
-  { id: 'aiKeys', label: 'IA / Clés' },
-  { id: 'alerts', label: 'Alertes' },
-  { id: 'intelligence', label: 'Assistants IA' },
-]
+type AdminAppProps = {
+  organizationId: string
+  activeTab?: AdminTab
+  onTabChange?: (tab: AdminTab) => void
+  onGoField?: () => void
+}
 
 type Dashboard = {
   kpis: Record<string, number>
@@ -3055,13 +3050,23 @@ function FinancePage({ organizationId }: { organizationId: string }) {
   )
 }
 
-export default function AdminApp({ organizationId }: AdminAppProps) {
-  const [tab, setTab] = useState<AdminTab>('dashboard')
+export default function AdminApp({
+  organizationId,
+  activeTab,
+  onTabChange,
+  onGoField,
+}: AdminAppProps) {
+  const [internalTab, setInternalTab] = useState<AdminTab>('dashboard')
+  const tab = activeTab ?? internalTab
+  const setTab = (next: AdminTab) => {
+    setInternalTab(next)
+    onTabChange?.(next)
+  }
 
   return (
     <div className="admin-shell">
       <section className="hero admin-hero">
-        <small>MODE ADMIN</small>
+        <small>PILOTAGE ADMIN · GAR · MARCHÉS · AUDIT</small>
         <h1>
           Revue et pilotage,
           <br />
@@ -3069,34 +3074,24 @@ export default function AdminApp({ organizationId }: AdminAppProps) {
         </h1>
         <p>
           Validez les preuves, suivez le budget (prévu → engagé → payé), les
-          indicateurs et les livrables bailleur. Documents téléchargeables :
-          onglet <b>Documents</b>. Corrigez une saisie/import via Modifier /
-          Supprimer dans les tableaux.
+          marchés (PPM &amp; ANO), les indicateurs, les livrables bailleur et le
+          journal d&apos;audit immuable.
         </p>
       </section>
 
-      <nav
-        className="modules admin-tabs"
-        aria-label="Modules admin"
-        role="tablist"
-      >
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            className={tab === t.id ? 'mod active' : 'mod'}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
-
-      {tab === 'dashboard' && <DashboardPage />}
+      {tab === 'dashboard' && (
+        <>
+          <ValueChainBanner
+            onGoField={onGoField}
+            onGoProcurement={() => setTab('procurement')}
+            onGoGovernance={() => setTab('governance')}
+          />
+          <DashboardPage />
+        </>
+      )}
       {tab === 'pilotage' && <PilotagePage organizationId={organizationId} />}
       {tab === 'finance' && <FinancePage organizationId={organizationId} />}
+      {tab === 'procurement' && <ProcurementPage />}
       {tab === 'beneficiaries' && (
         <BeneficiariesPage organizationId={organizationId} />
       )}
@@ -3112,6 +3107,7 @@ export default function AdminApp({ organizationId }: AdminAppProps) {
       {tab === 'intelligence' && (
         <IntelligencePage organizationId={organizationId} />
       )}
+      {tab === 'governance' && <GovernancePage />}
     </div>
   )
 }

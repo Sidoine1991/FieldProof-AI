@@ -58,15 +58,15 @@ const DIMENSIONS = [
   },
   {
     n: '04',
-    title: 'Suivi budgétaire opérationnel',
-    text: 'Référence budgétaire, engagements et paiements déclarés ou importés, rapprochés de l’avancement physique. Complète la comptabilité existante — ne la remplace pas.',
+    title: 'Budget & passation de marchés (PPM)',
+    text: 'Référence budgétaire, engagements et paiements rapprochés de l’avancement physique, plus suivi du Plan de Passation de Marchés (DC, CF, AOO, AOR, AMI, DP, gré à gré) et des ANO bailleurs.',
     img: '/hero/budget_overview.png',
     alt: 'Vue budget prévu, engagé et payé',
   },
   {
     n: '05',
-    title: 'Pilotage',
-    text: 'Indicateurs, retards, alertes et tableaux pour suivre l’avancement et préparer les arbitrages.',
+    title: 'Pilotage, sécurité & journal d’audit',
+    text: 'Indicateurs, retards, alertes, matrice RBAC, vie privée et journal d’audit immuable exportable pour la direction, les comités d’audit et les bailleurs.',
     img: '/hero/admin_dashboard.jpg',
     alt: 'Pilotage et tableaux de bord',
   },
@@ -301,9 +301,11 @@ export function PurposeContent({
 
       <h3>Pour quelles organisations ?</h3>
       <p>
-        Organisations qui pilotent des projets et programmes de développement —
-        opératrices, coordinatrices ou partenaires d’exécution : ONG,
-        associations, programmes financés et structures de coordination.
+        De la base locale jusqu&apos;aux financements internationaux :{' '}
+        <strong>coopératives agricoles (toutes filières)</strong>, associations
+        et ONG de terrain, unités de gestion de projets (UGP), ministères
+        techniques, fonds nationaux et{' '}
+        <strong>bailleurs / organisations internationales</strong>.
       </p>
 
       <h3>Ce que FieldProof relie — sans tout remplacer</h3>
