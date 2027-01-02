@@ -32,16 +32,16 @@
 
 <table>
 <tr>
-<td width="50%"><strong>Dashboard Admin</strong><br/><img src="frontend/public/hero/admin-dashboard.png" alt="Dashboard Admin" width="100%"/></td>
-<td width="50%"><strong>Collecte Terrain (Offline)</strong><br/><img src="frontend/public/hero/terrain-collect.png" alt="Collecte Terrain" width="100%"/></td>
+<td width="50%"><strong>Dashboard Admin</strong><br/><img src="frontend/public/hero/admin_dashboard.jpg" alt="Dashboard Admin" width="100%"/></td>
+<td width="50%"><strong>Collecte Terrain (Offline)</strong><br/><img src="frontend/public/hero/field_tablet.jpg" alt="Collecte Terrain" width="100%"/></td>
 </tr>
 <tr>
-<td><strong>Suivi Indicateurs & Budgets</strong><br/><img src="frontend/public/hero/budget-tracking.png" alt="Budget Tracking" width="100%"/></td>
-<td><strong>Validation Preuves M&E</strong><br/><img src="frontend/public/hero/proof-validation.png" alt="Proof Validation" width="100%"/></td>
+<td><strong>Suivi Indicateurs & Budgets</strong><br/><img src="frontend/public/hero/budget_overview.png" alt="Budget Tracking" width="100%"/></td>
+<td><strong>Validation Preuves M&E</strong><br/><img src="frontend/public/hero/evidence_review.jpg" alt="Proof Validation" width="100%"/></td>
 </tr>
 </table>
 
-> 📁 Voir tous les assets : `frontend/public/hero/` + `frontend/public/fieldproof_ai_logo.png`
+> 📁 Voir tous les assets : `frontend/public/hero/` (7 images) + `frontend/public/fieldproof_ai_logo.png`
 
 ---
 
